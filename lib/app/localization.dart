@@ -128,6 +128,18 @@ const _english = <String, String>{
   'round.1': 'Abol',
   'round.2': 'Tona',
   'round.3': 'Baraka',
+  'gebeta.computer': 'Computer',
+  'gebeta.turn': "{player}'s turn",
+  'gebeta.captured': 'Captured: {score}',
+  'gebeta.finished': 'Game complete',
+  'gebeta.winner': '{player} wins',
+  'gebeta.draw': 'Draw',
+  'gebeta.summary':
+      'Sow seeds around the board and capture from opposite pits.',
+  'gebeta.player': 'Player {index}',
+  'game.gebeta': 'Gebeta',
+  'gebeta.hint': 'Choose a pit on your row. Pass the phone after each move.',
+  'gebeta.pit': 'Player {player}, pit {pit}: {seeds} seeds',
 };
 
 const _amharic = <String, String>{
@@ -211,4 +223,15 @@ const _amharic = <String, String>{
   'round.1': 'አቦል',
   'round.2': 'ቶና',
   'round.3': 'በረካ',
+  'gebeta.computer': 'ኮምፒውተር',
+  'gebeta.turn': 'የ{player} ተራ',
+  'gebeta.captured': 'የተያዙ: {score}',
+  'gebeta.finished': 'ጨዋታው ተጠናቋል',
+  'gebeta.winner': '{player} አሸነፈ',
+  'gebeta.draw': 'አቻ',
+  'gebeta.summary': 'ዘሮችን በሰሌዳው ያሰራጩና ከተቃራኒ ጉድጓድ ይያዙ።',
+  'gebeta.player': 'ተጫዋች {index}',
+  'game.gebeta': 'ገበጣ',
+  'gebeta.hint': 'በራስዎ ረድፍ ያለ ጉድጓድ ይምረጡ። ከዙር በኋላ ስልኩን ያስተላልፉ።',
+  'gebeta.pit': 'የተጫዋች {player} ጉድጓድ {pit}: {seeds} ዘሮች',
 };
