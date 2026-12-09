@@ -43,12 +43,17 @@ class _TriangleScreenState extends State<TriangleScreen> {
     super.didChangeDependencies();
     if (_teamNamesInitialized) return;
     final strings = AppStrings.of(context);
-    team1Name = widget.playerNames.length >= 2
-        ? widget.playerNames[0]
-        : strings.text('team.one');
-    team2Name = widget.playerNames.length >= 2
-        ? widget.playerNames[1]
-        : strings.text('team.two');
+    if (widget.playerNames.length > 2) {
+      team1Name = strings.text('team.one');
+      team2Name = strings.text('team.two');
+    } else {
+      team1Name = widget.playerNames.isNotEmpty
+          ? widget.playerNames[0]
+          : strings.text('team.one');
+      team2Name = widget.playerNames.length >= 2
+          ? widget.playerNames[1]
+          : strings.text('team.two');
+    }
     _teamNamesInitialized = true;
   }
 
@@ -95,8 +100,19 @@ class _TriangleScreenState extends State<TriangleScreen> {
               }
             });
             if (completed) {
-              widget.session?.reportScore(team1Name, team1Score);
-              widget.session?.reportScore(team2Name, team2Score);
+              final teamOne = widget.session?.teamOnePlayers ?? const [];
+              final teamTwo = widget.session?.teamTwoPlayers ?? const [];
+              if (widget.playerNames.length > 2) {
+                for (final player in teamOne) {
+                  widget.session?.reportScore(player, team1Score);
+                }
+                for (final player in teamTwo) {
+                  widget.session?.reportScore(player, team2Score);
+                }
+              } else {
+                widget.session?.reportScore(team1Name, team1Score);
+                widget.session?.reportScore(team2Name, team2Score);
+              }
               widget.session?.completeRound();
             }
           }

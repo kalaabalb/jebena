@@ -2,6 +2,8 @@ class GameSession {
   GameSession({
     required this.playerCount,
     this.playerNames = const [],
+    this.teamOnePlayers = const [],
+    this.teamTwoPlayers = const [],
     this.gameId,
     this.avatarIds = const [],
     this.roundNumber = 1,
@@ -11,6 +13,8 @@ class GameSession {
 
   final int playerCount;
   final List<String> playerNames;
+  final List<String> teamOnePlayers;
+  final List<String> teamTwoPlayers;
   final List<int> avatarIds;
   final String? gameId;
   final int roundNumber;

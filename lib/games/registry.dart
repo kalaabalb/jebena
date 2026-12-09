@@ -7,8 +7,9 @@ final List<JebenaGame> gameRegistry = [fidelDuelGame];
 enum PlayerTier {
   solo('Solo', 1, 1),
   pair('Pair', 2, 2),
-  trio('Trio', 3, 5),
-  party('Party', 6, 999999);
+  trio('Trio', 3, 3),
+  quartet('Quartet', 4, 4),
+  party('Party', 5, 12);
 
   const PlayerTier(this.label, this.minPlayers, this.maxPlayers);
 
@@ -22,6 +23,7 @@ enum PlayerTier {
         PlayerTier.solo => 'tier.solo',
         PlayerTier.pair => 'tier.pair',
         PlayerTier.trio => 'tier.trio',
+        PlayerTier.quartet => 'tier.quartet',
         PlayerTier.party => 'tier.party',
       };
 }

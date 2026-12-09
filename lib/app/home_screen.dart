@@ -16,6 +16,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   PlayerTier tier = PlayerTier.pair;
+  int playerCount = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             tooltip: strings.text(
-              strings.isEnglish ? 'language.toAmharic' : 'language.toEnglish',
+              strings.isEnglish ? 'language.amharic' : 'language.english',
             ),
             icon: const Icon(Icons.translate),
             onPressed: AppLanguage.toggle,
@@ -75,9 +76,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 .map((option) => ChoiceChip(
                       label: Text(strings.text(option.localizationKey)),
                       selected: option == tier,
-                      onSelected: (_) => setState(() => tier = option),
+                      onSelected: (_) => setState(() {
+                        tier = option;
+                        playerCount = option.minPlayers;
+                      }),
                     ))
                 .toList(),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (var count = tier.minPlayers;
+                  count <= tier.maxPlayers;
+                  count++)
+                ChoiceChip(
+                  label: Text('$count'),
+                  selected: playerCount == count,
+                  onSelected: (_) => setState(() => playerCount = count),
+                ),
+            ],
           ),
           const SizedBox(height: 20),
           if (games.isEmpty)
@@ -93,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => PlayerSetupScreen(
                         game: game,
-                        playerCount: tier.minPlayers,
+                        playerCount: playerCount,
                       ),
                     )),
                   ),

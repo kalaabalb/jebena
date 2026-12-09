@@ -4,6 +4,7 @@ import '../core/game_session.dart';
 import '../core/jebena_game.dart';
 import '../core/player_profile.dart';
 import '../core/storage.dart';
+import '../core/team_split.dart';
 import 'localization.dart';
 import 'session_flow_screen.dart';
 
@@ -33,6 +34,7 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
   final _storage = const JebenaStorage();
   late final List<TextEditingController> _names;
   late final List<int> _avatarIds;
+  late final List<bool> _teamOneAssignments;
 
   @override
   void initState() {
@@ -40,6 +42,8 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
     _names = List.generate(widget.playerCount, (_) => TextEditingController());
     _avatarIds =
         List.generate(widget.playerCount, (index) => index % _avatars.length);
+    _teamOneAssignments =
+        List.generate(widget.playerCount, (index) => index.isEven);
     _loadProfiles();
   }
 
@@ -70,9 +74,20 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
       profiles.map((profile) => profile.toJson()).toList(),
     );
     if (!mounted) return;
+    final teams = widget.playerCount > 2 && widget.game.id == 'fidel_duel'
+        ? TeamSplit.fromAssignments(
+            profiles.map((profile) => profile.name).toList(),
+            _teamOneAssignments,
+          )
+        : TeamSplit(
+            teamOne: profiles.isEmpty ? [] : [profiles.first.name],
+            teamTwo: profiles.length < 2 ? [] : [profiles[1].name],
+          );
     final session = GameSession(
       playerCount: widget.playerCount,
       playerNames: profiles.map((profile) => profile.name).toList(),
+      teamOnePlayers: teams.teamOne,
+      teamTwoPlayers: teams.teamTwo,
       avatarIds: profiles.map((profile) => profile.avatarId).toList(),
       gameId: widget.game.id,
     );
@@ -123,6 +138,26 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
                           strings.text('players.name', {'index': index + 1}),
                     ),
                   ),
+                  if (widget.playerCount > 2 && widget.game.id == 'fidel_duel')
+                    DropdownButton<bool>(
+                      value: _teamOneAssignments[index],
+                      isExpanded: true,
+                      items: [
+                        DropdownMenuItem(
+                          value: true,
+                          child: Text(strings.text('team.one')),
+                        ),
+                        DropdownMenuItem(
+                          value: false,
+                          child: Text(strings.text('team.two')),
+                        ),
+                      ],
+                      onChanged: (teamOne) {
+                        if (teamOne != null) {
+                          setState(() => _teamOneAssignments[index] = teamOne);
+                        }
+                      },
+                    ),
                   const SizedBox(height: 8),
                   Wrap(
                     children: List.generate(

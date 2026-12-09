@@ -39,8 +39,10 @@ void main() {
         ..clear()
         ..addAll([
           _TestGame('pair', 2, 2, DateTime(2025)),
-          _TestGame('trio-old', 4, 5, DateTime(2025)),
-          _TestGame('trio-new', 4, 5, DateTime(2026)),
+          _TestGame('trio-old', 3, 3, DateTime(2025)),
+          _TestGame('trio-new', 3, 3, DateTime(2026)),
+          _TestGame('quartet', 4, 4, DateTime(2025)),
+          _TestGame('party', 5, 12, DateTime(2025)),
           _TestGame('solo', 1, 1, DateTime(2027)),
         ]);
 
@@ -50,6 +52,22 @@ void main() {
         'trio-old',
       ]);
       expect(gamesForTier(PlayerTier.solo).map((game) => game.id), ['solo']);
+      expect(
+          gamesForTier(PlayerTier.quartet).map((game) => game.id), ['quartet']);
+      expect(gamesForTier(PlayerTier.party).map((game) => game.id), ['party']);
+    });
+
+    test('tiers include exactly the approved player counts', () {
+      expect(
+          PlayerTier.values.map((tier) => [tier.minPlayers, tier.maxPlayers]), [
+        [1, 1],
+        [2, 2],
+        [3, 3],
+        [4, 4],
+        [5, 12],
+      ]);
+      expect(PlayerTier.party.includes(12), isTrue);
+      expect(PlayerTier.party.includes(13), isFalse);
     });
   });
 
