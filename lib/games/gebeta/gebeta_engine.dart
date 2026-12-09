@@ -1,3 +1,5 @@
+import 'dart:math';
+
 class GebetaState {
   GebetaState._({
     required this.pits,
@@ -42,6 +44,28 @@ class GebetaState {
   bool get currentPlayerHasMove =>
       _sideIndices(currentPlayer).any((index) => pits[index] > 0);
 
+  int chooseComputerPit({Random? random}) {
+    final rng = random ?? Random();
+    final legal = _sideIndices(currentPlayer)
+        .where((index) => pits[index] > 0)
+        .toList();
+    if (legal.isEmpty) throw StateError('The current player has no legal move.');
+    var bestScore = 0;
+    var bestPits = <int>[];
+    for (final pit in legal) {
+      final result = playPit(pit);
+      final score = result.state.captured[currentPlayer] - captured[currentPlayer];
+      if (score > bestScore) {
+        bestScore = score;
+        bestPits = [pit];
+      } else if (score == bestScore && score > 0) {
+        bestPits.add(pit);
+      }
+    }
+    if (bestScore > 0) return bestPits[rng.nextInt(bestPits.length)];
+    return legal[rng.nextInt(legal.length)];
+  }
+
   GebetaMoveResult playPit(int pit) {
     if (isComplete ||
         pit < 0 ||
@@ -59,6 +83,8 @@ class GebetaState {
     var didCapture = false;
     final sowFrames = <GebetaState>[];
     final sowPath = <int>[];
+    final seenRelayStates = <String>{};
+    seenRelayStates.add('${nextPits.join(',')}|$seeds|$lastPit');
 
     while (seeds > 0 || nextPits[lastPit] > 0) {
       while (seeds > 0) {
@@ -66,15 +92,17 @@ class GebetaState {
         final wasEmpty = nextPits[lastPit] == 0;
         nextPits[lastPit]++;
         seeds--;
-        sowPath.add(lastPit);
-        sowFrames.add(
-          GebetaState._(
-            pits: List.of(nextPits),
-            captured: List.of(nextCaptured),
-            currentPlayer: currentPlayer,
-            isComplete: false,
-          ),
-        );
+        if (sowFrames.length < 576) {
+          sowPath.add(lastPit);
+          sowFrames.add(
+            GebetaState._(
+              pits: List.of(nextPits),
+              captured: List.of(nextCaptured),
+              currentPlayer: currentPlayer,
+              isComplete: false,
+            ),
+          );
+        }
         if (seeds == 0 && wasEmpty) {
           if (_owns(currentPlayer, lastPit)) {
             final opposite = 11 - lastPit;
@@ -91,6 +119,12 @@ class GebetaState {
         if (seeds == 0) {
           seeds = nextPits[lastPit];
           nextPits[lastPit] = 0;
+          final relayState = '${nextPits.join(',')}|$seeds|$lastPit';
+          if (!seenRelayStates.add(relayState)) {
+            nextPits[lastPit] += seeds;
+            seeds = 0;
+            break;
+          }
         }
       }
       if (seeds == 0) break;

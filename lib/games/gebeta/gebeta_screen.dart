@@ -53,8 +53,7 @@ class _GebetaScreenState extends State<GebetaScreen> {
         reducedMotion ? Duration.zero : const Duration(milliseconds: 500),
       );
       if (!mounted || _state.isComplete) return;
-      final pit = List<int>.generate(6, (index) => index + 6)
-          .firstWhere((index) => _state.pits[index] > 0);
+      final pit = _state.chooseComputerPit();
       final computerMove = _state.playPit(pit);
       await _animateMove(computerMove);
       if (_state.isComplete) _reportResults();

@@ -10,11 +10,12 @@ lands in an empty pit on the current player's row, that seed and all seeds in
 the facing pit are captured. Landing in an empty pit on the other row ends the
 turn without a capture. Turns alternate. When the next player has no seeds on
 their row, the game ends and the player with seeds remaining takes those seeds;
-the player with the most captured seeds wins.
+the player with the most captured seeds wins. If a move would repeat the same
+board forever, it ends and the turn passes.
 
-One player can play against a simple computer opponent that chooses the first
-pit with seeds. Two players can pass one phone between them. The same rules are
-used in either mode.
+One player can play against a simple computer opponent that chooses a move with
+the largest immediate capture, or a random legal move if none captures. Two
+players can pass one phone between them. The same rules are used in either mode.
 
 Gebeta has many regional rule sets. This simple version follows a documented
 relay-sowing and facing-pit-capture description; it is not presented as a

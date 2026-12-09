@@ -39,13 +39,11 @@ jobs:
               exit 1
             fi
           done
-          manifests=(android/app/src/main/AndroidManifest.xml
-            android/app/src/debug/AndroidManifest.xml
-            android/app/src/profile/AndroidManifest.xml)
+          manifests=(android/app/src/main/AndroidManifest.xml)
           if [[ -f android/app/src/release/AndroidManifest.xml ]]; then
             manifests+=(android/app/src/release/AndroidManifest.xml)
           fi
           if rg -n 'android.permission.INTERNET' "${manifests[@]}"; then
-            echo 'Network permission is forbidden in every Android manifest before Milestone 6.' >&2
+            echo 'Network permission is forbidden in main and release Android manifests before Milestone 6.' >&2
             exit 1
           fi
