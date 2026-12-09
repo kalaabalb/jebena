@@ -57,6 +57,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/content/truth_or_dare/
     - assets/content/fidel_duel/am.json
 
   fonts:

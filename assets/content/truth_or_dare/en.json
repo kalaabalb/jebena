@@ -1,0 +1,34 @@
+{
+  "family": {
+    "truth": [
+      "Who do you most enjoy spending time with?",
+      "What is something new you learned this week?",
+      "Which childhood memory makes you happy?",
+      "What good habit did you learn from someone in your family?",
+      "Which food reminds you of home?"
+    ],
+    "dare": [
+      "Sing one line from a song you like.",
+      "Move like your favorite animal for one minute.",
+      "Say something kind to the person on your right.",
+      "Act out a place you like without using words.",
+      "Give a one-minute weather forecast."
+    ]
+  },
+  "friends": {
+    "truth": [
+      "What is your funniest memory with friends?",
+      "If you could learn a new skill, what would you choose?",
+      "Which habit of a friend always makes you laugh?",
+      "What unusual food have you ended up liking?",
+      "What name would you choose for your group?"
+    ],
+    "dare": [
+      "Dance with someone in the group for ten seconds.",
+      "Act out a scene from a movie or book without speaking.",
+      "Kindly imitate how another player walks.",
+      "Freeze like a statue for five seconds.",
+      "Invent an imaginary award and give it to a friend."
+    ]
+  }
+}

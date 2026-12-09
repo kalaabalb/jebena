@@ -1,9 +1,14 @@
 import '../core/jebena_game.dart';
 import 'fidel_duel/fidel_duel_game.dart';
 import 'gebeta/gebeta_game.dart';
+import 'truth_or_dare/truth_or_dare_game.dart';
 
 /// Games available to the shell. Modules register here as they are added.
-final List<JebenaGame> gameRegistry = [gebetaGame, fidelDuelGame];
+final List<JebenaGame> gameRegistry = [
+  gebetaGame,
+  truthOrDareGame,
+  fidelDuelGame,
+];
 
 enum PlayerTier {
   solo('Solo', 1, 1),

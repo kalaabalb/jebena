@@ -36,6 +36,12 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
   late final List<int> _avatarIds;
   late final List<bool> _teamOneAssignments;
 
+  bool get _teamAssignmentsValid =>
+      widget.playerCount <= 2 ||
+      widget.game.id != 'fidel_duel' ||
+      (_teamOneAssignments.contains(true) &&
+          _teamOneAssignments.contains(false));
+
   @override
   void initState() {
     super.initState();
@@ -120,7 +126,7 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
             return Padding(
               padding: const EdgeInsets.only(top: 16),
               child: FilledButton(
-                onPressed: _continue,
+                onPressed: _teamAssignmentsValid ? _continue : null,
                 child: Text(strings.text('players.save')),
               ),
             );
@@ -158,6 +164,8 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
                         }
                       },
                     ),
+                  if (index == widget.playerCount - 1 && !_teamAssignmentsValid)
+                    Text(strings.text('players.teamsNeedPlayers')),
                   const SizedBox(height: 8),
                   Wrap(
                     children: List.generate(
