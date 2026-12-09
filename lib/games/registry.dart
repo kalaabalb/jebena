@@ -1,11 +1,19 @@
 import '../core/jebena_game.dart';
 import 'fidel_duel/fidel_duel_game.dart';
 import 'gebeta/gebeta_game.dart';
+import 'act_it_out/act_it_out_game.dart';
 import 'truth_or_dare/truth_or_dare_game.dart';
+import 'proverbs/proverbs_game.dart';
+import 'riddles/riddles_game.dart';
+import 'spy/spy_game.dart';
 
 /// Games available to the shell. Modules register here as they are added.
 final List<JebenaGame> gameRegistry = [
   gebetaGame,
+  spyGame,
+  actItOutGame,
+  proverbsGame,
+  riddlesGame,
   truthOrDareGame,
   fidelDuelGame,
 ];
