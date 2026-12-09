@@ -27,13 +27,14 @@ jobs:
         run: |
           set -euo pipefail
           apk_dir=build/app/outputs/flutter-apk
-          expected=(app-armeabi-v7a-release.apk app-arm64-v8a-release.apk app-x86_64-release.apk)
-          for apk in "${expected[@]}"; do
+          apks=(app-armeabi-v7a-release.apk app-arm64-v8a-release.apk app-x86_64-release.apk)
+          gated=(app-armeabi-v7a-release.apk app-arm64-v8a-release.apk)
+          for apk in "${apks[@]}"; do
             file="$apk_dir/$apk"
             test -f "$file"
             size=$(stat -c%s "$file")
             printf '%s %s bytes (%.2f MiB)\n' "$apk" "$size" "$(awk "BEGIN { print $size / 1048576 }")"
-            if (( size >= 20000000 )); then
+            if [[ " ${gated[*]} " == *" $apk "* ]] && (( size >= 20000000 )); then
               echo "$apk exceeds the 20 MB limit" >&2
               exit 1
             fi

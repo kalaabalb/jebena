@@ -1,4 +1,4 @@
-package com.example.game
+package io.github.kalaabalb.jebena
 
 import io.flutter.embedding.android.FlutterActivity
 
