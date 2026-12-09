@@ -21,7 +21,7 @@ One phone, one group, many games, no internet. Games are grouped by how many peo
 | Word quiz | 2 teams | Existing game; becomes the first module |
 | Gebeta | 1-2 | Traditional seed-sowing board game; rule variant to be confirmed by the author |
 | Spy | 3-10 | Word-impostor game: one player does not know the secret word |
-| Truth or Dare | 2-10 | Spinner plus question packs |
+| Truth or Dare | 2-12 | Spinner plus question packs |
 | Act It Out | 3-10 | Charades with phone-tilt scoring |
 | Tap Duels | 2-4 | Three tiny split-screen games |
 

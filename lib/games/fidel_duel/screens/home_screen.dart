@@ -123,11 +123,7 @@ class _HomeScreenState extends State<FidelDuelLibraryScreen> {
                               'playerNames': widget.session.playerNames,
                               'session': widget.session,
                             },
-                          ).then((completed) {
-                            if (completed == true && context.mounted) {
-                              Navigator.of(context).pop(true);
-                            }
-                          });
+                          );
                         },
                       );
                     },

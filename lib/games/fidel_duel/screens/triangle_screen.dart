@@ -299,7 +299,7 @@ class _TriangleScreenState extends State<TriangleScreen> {
                     ),
                     actions: [
                       TextButton(
-                        onPressed: () => Navigator.of(context).pop(true),
+                        onPressed: () => Navigator.of(context).pop(),
                         child: Text(strings.text('quiz.playAgain')),
                       ),
                     ],

@@ -5,12 +5,18 @@ first, with English available on English-language devices.
 
 ## What works today
 
-The app has a player-tier picker and one playable game, **Fidel Word Duel**.
-Two players take turns as two teams. A board contains six questions; each
-question has a clue word and seven answers. A team has 30 seconds to mark the
-answers it finds. It earns one point per marked answer plus one point for every
-five seconds remaining. Turns alternate until all six questions have been
-played. See [the game rules](lib/games/fidel_duel/README.md).
+The app has a player-count picker for 1–12 players and three playable games:
+
+- **Fidel Word Duel** splits the group into two teams when more than two play.
+  Each board has six questions with a clue word and seven answers. Teams take
+  turns, with 30 seconds to mark answers. Scoring follows the existing game
+  rules. See [the game rules](lib/games/fidel_duel/README.md).
+- **Gebeta** supports two people passing one phone or one person playing against
+  a simple computer opponent. The app documents the selected rule variant in
+  [its game README](lib/games/gebeta/README.md).
+- **Truth or Dare** has Amharic and English family-friendly prompt packs. A
+  separate friends pack is off until enabled in the game. No score rules were
+  specified, so it reports zero points when a round is finished.
 
 Player names and avatar choices are remembered on the device. Completed game
 scores are saved locally and shown on the scoreboard. The app does not require

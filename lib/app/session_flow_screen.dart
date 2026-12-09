@@ -27,6 +27,7 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
   bool _roundComplete = false;
   bool _eveningComplete = false;
   bool _playing = false;
+  bool _completionHandled = false;
   bool _selectingGame = false;
   late JebenaGame _selectedGame;
   Map<String, int> _roundScores = {};
@@ -41,6 +42,7 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
     if (_playing || _eveningComplete) return;
     setState(() {
       _playing = true;
+      _completionHandled = false;
       _roundComplete = false;
       _roundScores = {};
     });
@@ -55,7 +57,8 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
       roundNumber: _round,
       onScore: (player, points) => _roundScores[player] = points,
       onComplete: () async {
-        if (!mounted || _roundScores.isEmpty) return;
+        if (!mounted || _completionHandled || _roundScores.isEmpty) return;
+        _completionHandled = true;
         await _saveRoundScore();
         if (!mounted) return;
         setState(() {
