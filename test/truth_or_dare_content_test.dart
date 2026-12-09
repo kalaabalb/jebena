@@ -16,6 +16,6 @@ void main() {
       expect(pack.friends['dare'], isNotEmpty);
     }
     expect(english.family['truth']!.first, contains('Who'));
-    expect(amharic.family['truth']!.first, contains('چا'));
+    expect(amharic.family['truth']!.first, contains('ማን'));
   });
 }

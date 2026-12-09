@@ -5,14 +5,28 @@
       "What is something new you learned this week?",
       "Which childhood memory makes you happy?",
       "What good habit did you learn from someone in your family?",
-      "Which food reminds you of home?"
+      "Which food reminds you of home?",
+      "What is your favorite holiday, and why?",
+      "What is your favorite part of a coffee ceremony?",
+      "Who in your family cooks the tastiest food?",
+      "What is something your grandparents told you that you still remember?",
+      "What is a proverb you like, and what does it mean?",
+      "If you could visit anywhere in Ethiopia tomorrow, where would you go?",
+      "What are you thankful for today?"
     ],
     "dare": [
       "Sing one line from a song you like.",
       "Move like your favorite animal for one minute.",
       "Say something kind to the person on your right.",
       "Act out a place you like without using words.",
-      "Give a one-minute weather forecast."
+      "Give a one-minute weather forecast.",
+      "Without words, act out serving coffee from a jebena.",
+      "Tell a short joke.",
+      "Say a proverb and let the others guess what it means.",
+      "Hum a song without words and let the others guess it.",
+      "Name five Ethiopian dishes in ten seconds.",
+      "Make the sound of your favorite animal.",
+      "Try not to laugh for ten seconds while the others try to make you laugh."
     ]
   },
   "friends": {
@@ -21,14 +35,28 @@
       "If you could learn a new skill, what would you choose?",
       "Which habit of a friend always makes you laugh?",
       "What unusual food have you ended up liking?",
-      "What name would you choose for your group?"
+      "What name would you choose for this group?",
+      "What is the best advice a friend ever gave you?",
+      "What small thing instantly makes your day better?",
+      "What would you do with a free day in Addis Ababa?",
+      "Which song do you know every word of?",
+      "What is the funniest thing that happened at a wedding or holiday you attended?",
+      "What skill do you wish everyone had?",
+      "What talent do you have that others may not know about?"
     ],
     "dare": [
       "Dance with someone in the group for ten seconds.",
       "Act out a scene from a movie or book without speaking.",
       "Kindly imitate how another player walks.",
       "Freeze like a statue for five seconds.",
-      "Invent an imaginary award and give it to a friend."
+      "Invent an imaginary award and give it to a friend.",
+      "Dance eskista for ten seconds.",
+      "Crow like a rooster to wake everyone up.",
+      "Tell the story of your day in only three sentences.",
+      "Talk like a news reader until your next turn.",
+      "Make up a short song about the person on your left.",
+      "Say the fidel row «ሀ ሁ ሂ ሃ ሄ ህ ሆ» three times fast without a mistake.",
+      "Give the group a short toast, like at a wedding."
     ]
   }
 }
