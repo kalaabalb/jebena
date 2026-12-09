@@ -6,6 +6,7 @@ class GameSession {
     this.avatarIds = const [],
     this.roundNumber = 1,
     this.onScore,
+    this.onComplete,
   });
 
   final int playerCount;
@@ -14,6 +15,9 @@ class GameSession {
   final String? gameId;
   final int roundNumber;
   final void Function(String player, int points)? onScore;
+  final void Function()? onComplete;
 
   void reportScore(String player, int points) => onScore?.call(player, points);
+
+  void completeRound() => onComplete?.call();
 }

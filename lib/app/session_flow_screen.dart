@@ -44,6 +44,7 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
       _roundComplete = false;
       _roundScores = {};
     });
+    final flowRoute = ModalRoute.of(context);
     final session = GameSession(
       playerCount: widget.session.playerCount,
       playerNames: widget.session.playerNames,
@@ -51,20 +52,26 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
       gameId: _selectedGame.id,
       roundNumber: _round,
       onScore: (player, points) => _roundScores[player] = points,
+      onComplete: () async {
+        if (!mounted || _roundScores.isEmpty) return;
+        await _saveRoundScore();
+        if (!mounted) return;
+        setState(() {
+          _roundComplete = true;
+          _eveningComplete = _round == _roundsPerEvening;
+          _playing = false;
+        });
+        if (flowRoute != null && mounted) {
+          Navigator.of(context).popUntil((route) => route == flowRoute);
+        }
+      },
     );
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (context) => _selectedGame.buildPreview(context, session),
+      settings: const RouteSettings(name: '/session_game'),
+      builder: (context) => _selectedGame.buildGame(context, session),
     ));
     if (!mounted) return;
-    if (_roundScores.isNotEmpty) {
-      await _saveRoundScore();
-      if (!mounted) return;
-      setState(() {
-        _roundComplete = true;
-        _eveningComplete = _round == _roundsPerEvening;
-      });
-    }
-    setState(() => _playing = false);
+    if (_playing) setState(() => _playing = false);
   }
 
   Future<void> _saveRoundScore() async {

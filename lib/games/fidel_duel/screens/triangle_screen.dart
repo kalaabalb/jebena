@@ -97,6 +97,7 @@ class _TriangleScreenState extends State<TriangleScreen> {
             if (completed) {
               widget.session?.reportScore(team1Name, team1Score);
               widget.session?.reportScore(team2Name, team2Score);
+              widget.session?.completeRound();
             }
           }
         });
