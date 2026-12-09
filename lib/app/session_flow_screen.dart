@@ -48,6 +48,8 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
     final session = GameSession(
       playerCount: widget.session.playerCount,
       playerNames: widget.session.playerNames,
+      teamOnePlayers: widget.session.teamOnePlayers,
+      teamTwoPlayers: widget.session.teamTwoPlayers,
       avatarIds: widget.session.avatarIds,
       gameId: _selectedGame.id,
       roundNumber: _round,
@@ -112,14 +114,7 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      strings.text(
-                        _eveningComplete
-                            ? 'session.eveningComplete'
-                            : _roundComplete
-                                ? 'session.roundComplete'
-                                : 'session.round',
-                        {'round': _round},
-                      ),
+                      strings.text('round.$_round'),
                       style: Theme.of(context).textTheme.headlineMedium,
                       textAlign: TextAlign.center,
                     ),

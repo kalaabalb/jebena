@@ -31,6 +31,9 @@ class AppStrings {
         Localizations.localeOf(context).languageCode == 'en',
       );
 
+  static AppStrings forLocale(Locale locale) =>
+      AppStrings._(locale.languageCode == 'en');
+
   String text(String key, [Map<String, Object> values = const {}]) {
     final value = (isEnglish ? _english : _amharic)[key] ?? key;
     return values.entries.fold(
@@ -48,6 +51,7 @@ const _english = <String, String>{
   'tier.solo': 'Solo',
   'tier.pair': 'Pair',
   'tier.trio': 'Trio',
+  'tier.quartet': 'Quartet',
   'tier.party': 'Party',
   'game.summary': 'Two teams take turns finding answers to word clues.',
   'game.chooseSet': 'Choose a question set',
@@ -115,8 +119,11 @@ const _english = <String, String>{
   'session.chooseGame': 'Choose a game for this round',
   'calendar.gregorian': 'Use Gregorian dates',
   'calendar.ethiopian': 'Use Ethiopian dates',
-  'language.toEnglish': 'በእንግሊዝኛ ይቀይሩ',
-  'language.toAmharic': 'በአማርኛ ይቀይሩ',
+  'language.english': 'English',
+  'language.amharic': 'አማርኛ',
+  'round.1': 'Abol',
+  'round.2': 'Tona',
+  'round.3': 'Baraka',
 };
 
 const _amharic = <String, String>{
@@ -126,7 +133,8 @@ const _amharic = <String, String>{
   'game.new': 'አዲስ',
   'tier.solo': 'ብቻ',
   'tier.pair': 'ጥንድ',
-  'tier.trio': 'ሶስት እስከ አምስት',
+  'tier.trio': 'ሶስት',
+  'tier.quartet': 'አራት',
   'tier.party': 'ስድስት እና ከዚያ በላይ',
   'game.summary': 'ሁለት ቡድኖች ተራ በተራ ለቃል ፍንጮች መልስ ያገኛሉ።',
   'game.chooseSet': 'የጥያቄ ስብስብ ይምረጡ',
@@ -193,6 +201,9 @@ const _amharic = <String, String>{
   'session.chooseGame': 'ለዚህ ዙር ጨዋታ ይምረጡ',
   'calendar.gregorian': 'የጎርጎርዮሳዊ ቀን ይጠቀሙ',
   'calendar.ethiopian': 'የኢትዮጵያ ቀን ይጠቀሙ',
-  'language.toEnglish': 'Switch to English',
-  'language.toAmharic': 'Switch to Amharic',
+  'language.english': 'English',
+  'language.amharic': 'አማርኛ',
+  'round.1': 'አቦል',
+  'round.2': 'ቶና',
+  'round.3': 'በረካ',
 };
