@@ -26,12 +26,16 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(strings.text('app.title')),
         actions: [
-          IconButton(
-            tooltip: strings.text(
-              strings.isEnglish ? 'language.amharic' : 'language.english',
-            ),
+          PopupMenuButton<String>(
+            tooltip: strings.text('settings.language'),
             icon: const Icon(Icons.translate),
-            onPressed: AppLanguage.toggle,
+            onSelected: (code) => AppLanguage.setLocale(Locale(code)),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                  value: 'am', child: Text(strings.text('language.amharic'))),
+              PopupMenuItem(
+                  value: 'en', child: Text(strings.text('language.english'))),
+            ],
           ),
           IconButton(
             tooltip: strings.text('scoreboard.title'),

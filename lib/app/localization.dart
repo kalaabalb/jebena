@@ -15,9 +15,12 @@ class AppLanguage {
   }
 
   static Future<void> toggle() async {
-    locale.value = Locale(locale.value.languageCode == 'am' ? 'en' : 'am');
-    await const JebenaStorage()
-        .writeString('language', locale.value.languageCode);
+    await setLocale(Locale(locale.value.languageCode == 'am' ? 'en' : 'am'));
+  }
+
+  static Future<void> setLocale(Locale value) async {
+    locale.value = value;
+    await const JebenaStorage().writeString('language', value.languageCode);
   }
 }
 
@@ -90,6 +93,7 @@ const _english = <String, String>{
   'set.tip': 'Tip: prepare your words and clues before you begin.',
   'set.listTitle': 'Question sets',
   'settings.title': 'Settings',
+  'settings.language': 'Language',
   'settings.reducedMotion': 'Reduce motion',
   'players.title': 'Player names and avatars',
   'players.name': 'Player {index}',
@@ -173,6 +177,7 @@ const _amharic = <String, String>{
   'set.tip': 'ጠቃሚ: ከመጀመርዎ በፊት ቃላትዎንና ፍንጮችዎን ያዘጋጁ።',
   'set.listTitle': 'የጥያቄ ስብስቦች',
   'settings.title': 'ቅንብሮች',
+  'settings.language': 'ቋንቋ',
   'settings.reducedMotion': 'እንቅስቃሴን ቀንስ',
   'players.title': 'የተጫዋቾች ስሞችና አምሳያዎች',
   'players.name': 'ተጫዋች {index}',
