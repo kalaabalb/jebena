@@ -1,6 +1,6 @@
 # Jebena expansion plan: more players, more ways to play
 
-Status: **proposal, waiting for the author's decisions** (see "Decisions needed"). Nothing here changes the v1 rules in `AGENTS.md` until the author says so.
+Status: **approved. The author delegated every decision to Claude on 2026-12-10; the decisions are recorded at the end of this file** and the rule files (`AGENTS.md`, `docs/SPEC.md`) were updated to match.
 
 This extends `docs/SPEC.md`. The author wants Jebena to grow into a bigger library that works for different group sizes, includes party games, and can be played either by passing one phone around or with each person on their own phone over a hotspot or Wi-Fi, with no internet.
 
@@ -18,7 +18,7 @@ A popular one-phone "1, 2, 3, 4 player" collection was studied as a reference fo
 
 Things we do not do: ads, "targeted ads" toggles, "share to unlock a game", or any dark pattern. Jebena stays free of ad and analytics SDKs.
 
-## Player tiers (proposed)
+## Player tiers
 
 | Tier | Players | Notes |
 | --- | --- | --- |
@@ -26,10 +26,11 @@ Things we do not do: ads, "targeted ads" toggles, "share to unlock a game", or a
 | Pair | 2 | |
 | Trio | 3 | |
 | Quartet | 4 | Largest split-screen size |
-| Teams | 2 vs 2 (and larger teams) | Teams of 2 or more |
 | Party | 5 to 12 | Needs per-person private screens or turns |
 
-A game declares its player range; it appears in every tier its range touches. The spec's current tiers (Solo 1, Pair 2, Trio 3-5, Party 6+) can be kept if the author prefers fewer buttons.
+Team games (for example the Word Duel) do not get their own tier: they register a wide player range and split players into teams on the setup screen.
+
+A game declares its player range; it appears in every tier its range touches.
 
 ## Three ways to play
 
@@ -110,11 +111,15 @@ Do Milestone 5 before 6 so the network is added behind an interface that every g
 - Network mode must not hurt the pass-the-phone path: lazy-load the networking code.
 - Keep state messages small and rate-limited for real-time games; Tap Duels stays on one screen.
 
-## Decisions needed from the author
+## Decisions (made 2026-12-10, author delegated all of them)
 
-1. **Allow local-network play?** If yes, the rule "no network permission" in `AGENTS.md` and `docs/SPEC.md` changes to the local-network-only promise above. Only the author edits those rules.
-2. **Tiers:** keep the spec's Solo 1 / Pair 2 / Trio 3-5 / Party 6+, or switch to Solo / Pair / Trio / Quartet / Teams / Party?
-3. **Maximum party size:** 8, 10 or 12?
-4. **Size limit:** raise the 20 MB limit, or drop `x86_64` from release builds?
-5. **Which new games to build first** from the list above, and the rules for each as your family plays them.
-6. Whether iOS is wanted later (it needs its own local-network permission prompt).
+1. **Local-network play: yes.** It is opt-in and isolated in `lib/core/net/`. No network permission is added before Milestone 6. After that, INTERNET is declared only because Android needs it for local sockets. The privacy promise: the app talks only to other phones on your own network, with no internet servers, accounts, ads or analytics. CI replaces the "no INTERNET" check with: no HTTP client or telemetry packages, and the permission list must match an allow-list.
+2. **Tiers:** Solo 1, Pair 2, Trio 3, Quartet 4, Party 5-12. There is no separate Teams tier; a game that is played in teams declares a wide range and splits the players into teams on setup. The Word Duel registers as 2-12 players, split into two teams, and a game with two players is simply one per team.
+3. **Maximum party size: 12.**
+4. **Size:** keep the 20 MB limit. Gate `arm64-v8a` and `armeabi-v7a`; measure and report `x86_64` but do not gate it.
+5. **Build order:** Milestone 2 is Gebeta and Truth or Dare plus the shell fixes. Spy follows. Proverbs and riddles are cheap content-only games and come right after. Guess the person needs original character art and waits until the art pass.
+6. **iOS: not now.** Android first. Revisit after `v0.1.0`.
+7. **Android app id:** `io.github.kalaabalb.jebena` (a standard id when no domain is owned; cheap to change before the first release).
+8. **Ceremony round names:** use አቦል (Abol), ቶና (Tona) and በረካ (Baraka) as the three round names in Amharic, with the Latin spelling in English. The author can change the spelling at any time in the localization table.
+9. **Kept as built:** one round is one full play of a game; remembered player names become the team names; the Ethiopian calendar is the default scoreboard date; the licence holder stays the handle `kalaabalb`; both "sister" questions stay.
+10. **Gebeta rules:** Codex implements the simplest widely used version, documents it in the game's README, and lists it under "Needs author confirmation". The author may change it later.

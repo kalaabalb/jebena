@@ -9,7 +9,7 @@ Jebena: an offline Flutter party-games app in Amharic. The repo currently holds 
 ## Hard rules
 
 - Work directly on `master` with small, focused commits (one per logical step) and push after each. Do not open a branch or pull request unless the author asks. Never force-push.
-- No secrets, no analytics or ad SDKs, and no network permission in v1.
+- No secrets and no analytics or ad SDKs. No network permission until the local-network milestone (Milestone 6) starts. After that the only allowed network use is opt-in sockets between phones on the same local network, isolated in `lib/core/net/`, with no internet servers, accounts or telemetry. Author decision, 2026-12-10; see `docs/EXPANSION.md`.
 - Original art, names and sounds only. Do not use TV-show names, logos or channel branding in code, assets, README or store text.
 - Do not invent rules for a game the author has not specified. Implement the simplest common version, document the variant in the game's README section, and list it under "Needs author confirmation" in the PR.
 - Do not delete branches or repos. Renaming the repo to `jebena` is allowed (`gh repo rename jebena`); skip this step if the repo is already named `jebena`.
@@ -37,7 +37,7 @@ lib/
 ## Quality bar
 
 - `flutter analyze` clean and `flutter test` passing.
-- Release APK under 20 MB per architecture (a target; measure and report it in each PR).
+- Release APK under 20 MB per architecture. CI gates `arm64-v8a` and `armeabi-v7a`; `x86_64` is measured and reported but not gated (emulators and rare devices). Report all three sizes in each reply.
 - 60 FPS on a 2 GB RAM Android phone.
 - Tap targets of at least 48 dp; a reduced-motion setting.
 

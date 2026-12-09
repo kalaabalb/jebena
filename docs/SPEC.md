@@ -9,7 +9,7 @@ One phone, one group, many games, no internet. Games are grouped by how many peo
 ## Principles
 
 1. Fits the room: games are filtered by player count.
-2. Small and fast: offline, no account, no heavy SDKs; target under 20 MB per architecture.
+2. Small and fast: offline, no account, no heavy SDKs; under 20 MB per gated architecture (`arm64-v8a`, `armeabi-v7a`).
 3. Feels like a game: motion, sound and haptics on every tap.
 4. Cheap to extend: a game is one module plus JSON content packs.
 5. Original branding: generic game names and original art.
@@ -35,8 +35,9 @@ Not suited to a phone: Genna, Akukulu, Demo, Kebeto, Kelebosh, Arenguade, Suzi.
 | --- | --- |
 | Solo | 1 |
 | Pair | 2 |
-| Trio | 3-5 |
-| Party | 6+ |
+| Trio | 3 |
+| Quartet | 4 |
+| Party | 5-12 |
 
 A game is shown in every tier its `minPlayers..maxPlayers` range touches. The home list sorts by `addedOn`, newest first, with a "New" ribbon for 14 days.
 
@@ -56,7 +57,7 @@ A game is shown in every tier its `minPlayers..maxPlayers` range touches. The ho
 - Key-value storage for players, scores and settings.
 - JSON content packs loaded when a game opens.
 - One Ethiopic font, subset to the glyphs used.
-- No network access in v1.
+- No network access until local-network play (Milestone 6). After that, only opt-in sockets between phones on the same local network; no internet servers, accounts, ads or analytics. See `docs/EXPANSION.md`.
 
 ## Visual direction
 
