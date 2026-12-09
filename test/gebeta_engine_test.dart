@@ -15,6 +15,8 @@ void main() {
     expect(result.state.pits[3], 1);
     expect(result.state.currentPlayer, 1);
     expect(result.captured, isFalse);
+    expect(result.sowPath, [1, 2, 3]);
+    expect(result.sowFrames.map((frame) => frame.pits), hasLength(3));
   });
 
   test('captures the last seed and the seeds opposite an empty own pit', () {

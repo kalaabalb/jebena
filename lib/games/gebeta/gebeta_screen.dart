@@ -22,6 +22,7 @@ class _GebetaScreenState extends State<GebetaScreen> {
   late GebetaState _state = GebetaState.initial();
   bool _busy = false;
   bool _reported = false;
+  int? _movingSeedPit;
 
   bool get _againstComputer => widget.session.playerCount == 1;
 
@@ -41,10 +42,7 @@ class _GebetaScreenState extends State<GebetaScreen> {
     }
     setState(() => _busy = true);
     final result = _state.playPit(pit);
-    if (result.captured) {
-      HapticFeedback.mediumImpact();
-    }
-    setState(() => _state = result.state);
+    await _animateMove(result);
     if (_state.isComplete) {
       _reportResults();
       return;
@@ -58,11 +56,30 @@ class _GebetaScreenState extends State<GebetaScreen> {
       final pit = List<int>.generate(6, (index) => index + 6)
           .firstWhere((index) => _state.pits[index] > 0);
       final computerMove = _state.playPit(pit);
-      if (computerMove.captured) HapticFeedback.mediumImpact();
-      setState(() => _state = computerMove.state);
+      await _animateMove(computerMove);
       if (_state.isComplete) _reportResults();
     }
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _animateMove(GebetaMoveResult move) async {
+    final reducedMotion = MotionSettings.reducedMotion.value;
+    if (!reducedMotion) {
+      for (var index = 0; index < move.sowFrames.length; index++) {
+        if (!mounted) return;
+        setState(() {
+          _state = move.sowFrames[index];
+          _movingSeedPit = move.sowPath[index];
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 90));
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _state = move.state;
+      _movingSeedPit = null;
+    });
+    if (move.captured) HapticFeedback.mediumImpact();
   }
 
   void _reportResults() {
@@ -178,9 +195,11 @@ class _GebetaScreenState extends State<GebetaScreen> {
                     width: 48,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: _state.currentPlayer == player
-                          ? JebenaTheme.terracotta
-                          : JebenaTheme.surface,
+                      color: pit == _movingSeedPit
+                          ? JebenaTheme.saffron
+                          : _state.currentPlayer == player
+                              ? JebenaTheme.terracotta
+                              : JebenaTheme.surface,
                       borderRadius: BorderRadius.circular(30),
                       border: Border.all(color: JebenaTheme.saffron, width: 2),
                     ),

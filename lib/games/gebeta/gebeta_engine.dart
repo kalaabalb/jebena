@@ -57,6 +57,8 @@ class GebetaState {
     nextPits[pit] = 0;
     var lastPit = pit;
     var didCapture = false;
+    final sowFrames = <GebetaState>[];
+    final sowPath = <int>[];
 
     while (seeds > 0 || nextPits[lastPit] > 0) {
       while (seeds > 0) {
@@ -64,6 +66,15 @@ class GebetaState {
         final wasEmpty = nextPits[lastPit] == 0;
         nextPits[lastPit]++;
         seeds--;
+        sowPath.add(lastPit);
+        sowFrames.add(
+          GebetaState._(
+            pits: List.of(nextPits),
+            captured: List.of(nextCaptured),
+            currentPlayer: currentPlayer,
+            isComplete: false,
+          ),
+        );
         if (seeds == 0 && wasEmpty) {
           if (_owns(currentPlayer, lastPit)) {
             final opposite = 11 - lastPit;
@@ -99,7 +110,12 @@ class GebetaState {
       currentPlayer: nextPlayer,
       isComplete: complete,
     );
-    return GebetaMoveResult(state: state, captured: didCapture);
+    return GebetaMoveResult(
+      state: state,
+      captured: didCapture,
+      sowFrames: sowFrames,
+      sowPath: sowPath,
+    );
   }
 
   static bool _sideIsEmpty(List<int> pits, int player) =>
@@ -113,8 +129,15 @@ class GebetaState {
 }
 
 class GebetaMoveResult {
-  const GebetaMoveResult({required this.state, required this.captured});
+  const GebetaMoveResult({
+    required this.state,
+    required this.captured,
+    required this.sowFrames,
+    required this.sowPath,
+  });
 
   final GebetaState state;
   final bool captured;
+  final List<GebetaState> sowFrames;
+  final List<int> sowPath;
 }
