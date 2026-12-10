@@ -1,1 +1,30 @@
-{"sample":true,"source":"https://www.habeshahistory.com/encyclopedia/nqoqelles-p0348-b-y0814-v2; https://journals.sub.uni-hamburg.de/aethiopica/article/download/1563/1913","items":[{"prompt":"አፍ የላት ትናገራለች፥ እግር የላት ትሮጣለች።","answer":"ሰዓት"},{"prompt":"ሲተኛ እንደ ሬሳ፥ ሲነሳ እንደ አንበሳ።","answer":"ጠመንጃ"},{"prompt":"ቤቷን ዘጋች የምታጨበጭብ።","answer":"ሽሮ"}]}
+{
+  "sample": true,
+  "source": "https://www.habeshahistory.com/encyclopedia/nqoqelles-p0348-b-y0814-v2; https://journals.sub.uni-hamburg.de/aethiopica/article/download/1563/1913",
+  "items": [
+    {
+      "prompt": "አፍ የላት ትናገራለች፥ እግር የላት ትሮጣለች።",
+      "answer": "ሰዓት"
+    },
+    {
+      "prompt": "ሲተኛ እንደ ሬሳ፥ ሲነሳ እንደ አንበሳ።",
+      "answer": "ጠመንጃ"
+    },
+    {
+      "prompt": "ቤቷን ዘግታ የምታጨበጭብ።",
+      "answer": "ሽሮ"
+    },
+    {
+      "prompt": "ውሃ ፈሪ፣ ፀሓይ ደፋሪ።",
+      "answer": "ጨው"
+    },
+    {
+      "prompt": "ብዙ ቀዳዳዎች አሉት ግን ውኃ መያዝ ይችላል።",
+      "answer": "ስፖንጅ"
+    },
+    {
+      "prompt": "ጠዋት በአራት፣ ከሰዓት በሁለት፣ ማታ በሦስት እግሩ የሚሄድ።",
+      "answer": "ሰው"
+    }
+  ]
+}

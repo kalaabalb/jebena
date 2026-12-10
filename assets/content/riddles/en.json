@@ -1,1 +1,30 @@
-{"sample":true,"source":"https://www.habeshahistory.com/encyclopedia/nqoqelles-p0348-b-y0814-v2; https://journals.sub.uni-hamburg.de/aethiopica/article/download/1563/1913","items":[{"prompt":"It has no mouth, yet speaks; it has no feet, yet runs.","answer":"A watch"},{"prompt":"When it sleeps, it is like a corpse; when it rises, like a lion.","answer":"A rifle"},{"prompt":"She closes her house and claps.","answer":"Shiro"}]}
+{
+  "sample": true,
+  "source": "https://www.habeshahistory.com/encyclopedia/nqoqelles-p0348-b-y0814-v2; https://journals.sub.uni-hamburg.de/aethiopica/article/download/1563/1913",
+  "items": [
+    {
+      "prompt": "It has no mouth, yet speaks; it has no feet, yet runs.",
+      "answer": "A watch"
+    },
+    {
+      "prompt": "When it sleeps, it is like a corpse; when it rises, like a lion.",
+      "answer": "A rifle"
+    },
+    {
+      "prompt": "She closes her house and claps.",
+      "answer": "Shiro"
+    },
+    {
+      "prompt": "It fears the water, but is brave in the sun.",
+      "answer": "Salt"
+    },
+    {
+      "prompt": "It has many holes, yet it can hold water.",
+      "answer": "A sponge"
+    },
+    {
+      "prompt": "It goes on four legs in the morning, two in the afternoon and three in the evening.",
+      "answer": "A person"
+    }
+  ]
+}

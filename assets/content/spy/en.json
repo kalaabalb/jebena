@@ -1,1 +1,50 @@
-{"categories":{"animals":["cat","dog","horse"],"foods":["injera","bread","banana"]}}
+{
+  "categories": {
+    "animals": [
+      "cat",
+      "dog",
+      "horse",
+      "lion",
+      "elephant",
+      "giraffe",
+      "hippo",
+      "donkey",
+      "camel",
+      "monkey",
+      "cow",
+      "sheep",
+      "goat",
+      "bee",
+      "eagle",
+      "snake",
+      "rabbit",
+      "leopard",
+      "hyena"
+    ],
+    "foods": [
+      "injera",
+      "bread",
+      "banana",
+      "shiro",
+      "doro wat",
+      "tibs",
+      "kitfo",
+      "firfir",
+      "rice",
+      "pasta",
+      "samosa",
+      "honey",
+      "milk",
+      "tea",
+      "coffee",
+      "orange",
+      "mango",
+      "avocado",
+      "tomato"
+    ]
+  },
+  "labels": {
+    "animals": "Animals",
+    "foods": "Foods"
+  }
+}
