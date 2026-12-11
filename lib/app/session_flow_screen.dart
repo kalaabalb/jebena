@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
+import 'jebena_mascot.dart';
+import 'motion_settings.dart';
 import '../core/game_session.dart';
 import '../core/jebena_game.dart';
 import '../core/score_entry.dart';
@@ -31,6 +34,7 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
   bool _selectingGame = false;
   late JebenaGame _selectedGame;
   Map<String, int> _roundScores = {};
+  final Map<String, int> _eveningScores = {};
 
   @override
   void initState() {
@@ -59,6 +63,13 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
       onComplete: () async {
         if (!mounted || _completionHandled || _roundScores.isEmpty) return;
         _completionHandled = true;
+        for (final score in _roundScores.entries) {
+          _eveningScores.update(
+            score.key,
+            (total) => total + score.value,
+            ifAbsent: () => score.value,
+          );
+        }
         await _saveRoundScore();
         if (!mounted) return;
         setState(() {
@@ -108,48 +119,110 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
     final strings = AppStrings.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('app.title'))),
-      body: _selectingGame
-          ? _buildGamePicker(strings)
-          : Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      strings.text('round.$_round'),
-                      style: Theme.of(context).textTheme.headlineMedium,
-                      textAlign: TextAlign.center,
+      body: _eveningComplete && _roundComplete
+          ? _buildWinnerScene(strings)
+          : _selectingGame
+              ? _buildGamePicker(strings)
+              : Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          strings.text('round.$_round'),
+                          style: Theme.of(context).textTheme.headlineMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_roundComplete) ...[
+                          const SizedBox(height: 16),
+                          for (final score in _roundScores.entries)
+                            Text(strings.text('scoreboard.score', {
+                              'name': score.key,
+                              'score': score.value,
+                            })),
+                        ],
+                        const SizedBox(height: 24),
+                        if (!_selectingGame)
+                          FilledButton(
+                            onPressed: _playing
+                                ? null
+                                : _roundComplete
+                                    ? _continue
+                                    : _playRound,
+                            child: Text(strings.text(
+                              _roundComplete
+                                  ? _eveningComplete
+                                      ? 'session.finish'
+                                      : 'session.nextRound'
+                                  : 'session.startRound',
+                              {'round': _round},
+                            )),
+                          ),
+                      ],
                     ),
-                    if (_roundComplete) ...[
-                      const SizedBox(height: 16),
-                      for (final score in _roundScores.entries)
-                        Text(strings.text('scoreboard.score', {
-                          'name': score.key,
-                          'score': score.value,
-                        })),
-                    ],
-                    const SizedBox(height: 24),
-                    if (!_selectingGame)
-                      FilledButton(
-                        onPressed: _playing
-                            ? null
-                            : _roundComplete
-                                ? _continue
-                                : _playRound,
-                        child: Text(strings.text(
-                          _roundComplete
-                              ? _eveningComplete
-                                  ? 'session.finish'
-                                  : 'session.nextRound'
-                              : 'session.startRound',
-                          {'round': _round},
-                        )),
-                      ),
-                  ],
+                  ),
                 ),
+    );
+  }
+
+  Widget _buildWinnerScene(AppStrings strings) {
+    final scores = _eveningScores.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final hasWinner = scores.isNotEmpty &&
+        (scores.length == 1 || scores[0].value != scores[1].value);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Wrap(
+              spacing: 20,
+              children: [
+                Icon(Icons.auto_awesome, color: JebenaTheme.saffron, size: 26),
+                Icon(Icons.auto_awesome,
+                    color: JebenaTheme.terracotta, size: 26),
+                Icon(Icons.auto_awesome, color: JebenaTheme.cream, size: 26),
+              ],
+            ),
+            const SizedBox(height: 8),
+            JebenaMascot(
+              size: 156,
+              animate: !MotionSettings.reducedMotion.value,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              hasWinner
+                  ? strings.text('winner.evening', {
+                      'player': scores.first.key,
+                      'score': scores.first.value,
+                    })
+                  : strings.text('winner.draw'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 16),
+            for (final score in scores)
+              Text(
+                strings.text('scoreboard.score', {
+                  'name': score.key,
+                  'score': score.value,
+                }),
+                textAlign: TextAlign.center,
+              ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton(
+                onPressed: _continue,
+                child: Text(strings.text('session.finish')),
               ),
             ),
+          ],
+        ),
+      ),
     );
   }
 
