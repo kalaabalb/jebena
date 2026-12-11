@@ -39,11 +39,40 @@ jobs:
               exit 1
             fi
           done
-          manifests=(android/app/src/main/AndroidManifest.xml)
-          if [[ -f android/app/src/release/AndroidManifest.xml ]]; then
-            manifests+=(android/app/src/release/AndroidManifest.xml)
-          fi
-          if rg -n 'android.permission.INTERNET' "${manifests[@]}"; then
-            echo 'Network permission is forbidden in main and release Android manifests before Milestone 6.' >&2
+          python3 - <<'PY'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+
+          manifests = glob.glob(
+              'build/app/intermediates/merged_manifests/release/'
+              'processReleaseManifest/*/AndroidManifest.xml'
+          )
+          if not manifests:
+              sys.exit('No merged release manifests were produced')
+          android = '{http://schemas.android.com/apk/res/android}'
+          allowed = {
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_WIFI_STATE',
+              'io.github.kalaabalb.jebena.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+          }
+          required = {
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_WIFI_STATE',
+          }
+          for manifest in manifests:
+              root = ET.parse(manifest).getroot()
+              permissions = {
+                  node.get(android + 'name')
+                  for node in root
+                  if node.tag in {'uses-permission', 'uses-permission-sdk-23'}
+              }
+              permissions.discard(None)
+              print(f'{manifest}: {", ".join(sorted(permissions))}')
+              if not required <= permissions or not permissions <= allowed:
+                  sys.exit(f'Unexpected merged release permissions: {permissions}')
+          PY
+          if rg -n '^\s*(http|dio|chopper|retrofit|firebase_analytics|amplitude|mixpanel|google_mobile_ads|facebook_app_events|appsflyer|adjust_sdk):' pubspec.yaml; then
+            echo 'An HTTP client, analytics, or ad dependency is forbidden.' >&2
             exit 1
           fi

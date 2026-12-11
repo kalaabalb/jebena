@@ -59,6 +59,12 @@ A game is shown in every tier its `minPlayers..maxPlayers` range touches. The ho
 - One Ethiopic font, subset to the glyphs used.
 - No network access until local-network play (Milestone 6). After that, only opt-in sockets between phones on the same local network; no internet servers, accounts, ads or analytics. See `docs/EXPANSION.md`.
 
+### Local network privacy
+
+Android declares `INTERNET` for local WebSocket and UDP broadcast traffic and `ACCESS_WIFI_STATE` for local Wi-Fi discovery. The app does not request `CHANGE_WIFI_MULTICAST_STATE`; discovery uses broadcast datagrams, not multicast groups.
+
+The app only talks to other phones on your own local network. It has no internet servers, no accounts, no ads and no analytics.
+
 ## Visual direction
 
 Dark roasted-brown background, cream text, terracotta and saffron accents. Chunky rounded shapes, large Ethiopic type, a jebena mascot that steams, pours and wobbles. Every game has one animated signature moment. Short mono sound clips with a mute switch. Haptics where they help. A reduced-motion setting.
