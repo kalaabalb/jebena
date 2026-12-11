@@ -19,7 +19,7 @@ class SpyScreen extends StatefulWidget {
 }
 
 class _SpyScreenState extends State<SpyScreen> {
-  late final Future<SpyRound> _round = _loadRound();
+  late final Future<_SpyRoundData> _round = _loadRound();
   int _phase = 0;
   int _privatePlayer = 0;
   int _voter = 0;
@@ -34,7 +34,7 @@ class _SpyScreenState extends State<SpyScreen> {
           ? widget.session.playerNames[index]
           : strings.text('players.name', {'index': index + 1});
 
-  Future<SpyRound> _loadRound() async {
+  Future<_SpyRoundData> _loadRound() async {
     final language =
         Localizations.localeOf(context).languageCode == 'en' ? 'en' : 'am';
     final source =
@@ -42,6 +42,10 @@ class _SpyScreenState extends State<SpyScreen> {
     final json = jsonDecode(source) as Map<String, dynamic>;
     final categories = (json['categories'] as Map<String, dynamic>).map(
       (key, value) => MapEntry(key, List<String>.from(value as List)),
+    );
+    final labels = Map<String, String>.from(
+      (json['labels'] as Map<String, dynamic>? ?? const {})
+          .map((key, value) => MapEntry(key, '$value')),
     );
     final previousWord = await const JebenaStorage().readString('spy.lastWord');
     final round = SpyRound.deal(
@@ -51,7 +55,10 @@ class _SpyScreenState extends State<SpyScreen> {
       previousWord: previousWord,
     );
     await const JebenaStorage().writeString('spy.lastWord', round.word);
-    return round;
+    final categoryLabel = labels[round.category] ??
+        AppStrings.forLocale(Locale(language))
+            .text('spy.categoryName.${round.category}');
+    return _SpyRoundData(round, categoryLabel);
   }
 
   void _finish() {
@@ -71,13 +78,14 @@ class _SpyScreenState extends State<SpyScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('game.spy'))),
       body: SafeArea(
-        child: FutureBuilder<SpyRound>(
+        child: FutureBuilder<_SpyRoundData>(
           future: _round,
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return Center(child: Text(strings.text('spy.loading')));
             }
-            final round = snapshot.data!;
+            final data = snapshot.data!;
+            final round = data.round;
             return Padding(
               padding: const EdgeInsets.all(20),
               child: Center(
@@ -98,8 +106,7 @@ class _SpyScreenState extends State<SpyScreen> {
                               : '${strings.text('spy.word', {
                                       'word': round.word
                                     })}\n${strings.text('spy.category', {
-                                      'category': strings.text(
-                                          'spy.categoryName.${round.category}')
+                                      'category': data.categoryLabel
                                     })}',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineMedium,
@@ -229,4 +236,11 @@ class _SpyScreenState extends State<SpyScreen> {
       ),
     );
   }
+}
+
+class _SpyRoundData {
+  const _SpyRoundData(this.round, this.categoryLabel);
+
+  final SpyRound round;
+  final String categoryLabel;
 }

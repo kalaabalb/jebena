@@ -12,8 +12,10 @@ void main() {
       final values = _contentStrings(amharic);
       final content = values.join(' ');
       expect(RegExp(r'[\u1200-\u137F]').hasMatch(content), isTrue);
-      expect(RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]')
-          .hasMatch(content), isFalse);
+      expect(
+          RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]')
+              .hasMatch(content),
+          isFalse);
       expect(RegExp(r'[A-Za-z]').hasMatch(content), isFalse);
     });
 
@@ -46,7 +48,8 @@ void main() {
 }
 
 Future<Map<String, dynamic>> _load(String game, String language) async =>
-    jsonDecode(await rootBundle.loadString('assets/content/$game/$language.json'))
+    jsonDecode(
+            await rootBundle.loadString('assets/content/$game/$language.json'))
         as Map<String, dynamic>;
 
 List<String> _contentStrings(Map<String, dynamic> json) {
@@ -72,5 +75,6 @@ List<String> _contentStrings(Map<String, dynamic> json) {
 void _expectUnique(List<String> words, String label) {
   expect(words, everyElement(isNotEmpty), reason: label);
   expect(words.map((word) => word.trim().toLowerCase()).toSet(),
-      hasLength(words.length), reason: '$label contains duplicates');
+      hasLength(words.length),
+      reason: '$label contains duplicates');
 }
