@@ -34,4 +34,28 @@ void main() {
     final code = generateRoomCode(random: Random(0));
     expect(code, matches(RegExp(r'^\d{4}$')));
   });
+
+  test('discovery selects the first matching host reply', () {
+    final selector = RoomDiscoverySelector('0427');
+    expect(
+      selector.accept(
+        RoomDiscoveryProtocol.reply('9999', 9000),
+        '192.168.1.2',
+      ),
+      isNull,
+    );
+    final selected = selector.accept(
+      RoomDiscoveryProtocol.reply('0427', 41234),
+      '192.168.1.3',
+    );
+    expect(selected?.address, '192.168.1.3');
+    expect(selected?.port, 41234);
+    expect(
+      selector.accept(
+        RoomDiscoveryProtocol.reply('0427', 42345),
+        '192.168.1.4',
+      ),
+      isNull,
+    );
+  });
 }

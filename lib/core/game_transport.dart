@@ -4,7 +4,18 @@ import 'dart:async';
 abstract interface class GameTransport {
   Stream<GameMessage> get incoming;
 
+  bool get isHost;
+
+  int? get seat;
+
   void send(GameMessage message);
+
+  void sendToSeat(int seat, GameMessage message);
+
+  void publishSnapshot(
+    Map<String, Object?> state, {
+    Map<int, Map<String, Object?>> privateBySeat = const {},
+  });
 
   void close();
 }

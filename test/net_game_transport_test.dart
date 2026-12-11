@@ -61,8 +61,16 @@ void main() {
       final connectedAgain = client.connectionStates.firstWhere(
         (state) => state.status == NetConnectionStatus.connected,
       );
+      final reconnecting = client.connectionStates.firstWhere(
+        (state) => state.status == NetConnectionStatus.reconnecting,
+      );
 
       await client.disconnect();
+      expect((await reconnecting).status, NetConnectionStatus.reconnecting);
+      expect(
+        () => client.send(GameMessage(type: 'during_reconnect')),
+        returnsNormally,
+      );
       await disconnectedPeer.timeout(const Duration(seconds: 2));
       host.publishSnapshot({'version': 2});
       await connectedAgain.timeout(const Duration(seconds: 5));
@@ -107,6 +115,33 @@ void main() {
       for (final client in clients) {
         client.close();
       }
+      host.close();
+    });
+
+    test('private snapshots reach only their assigned phone', () async {
+      final host = await _host();
+      host.publishSnapshot(
+        {'phase': 'private'},
+        privateBySeat: {
+          1: {'word': 'ዳቦ'},
+          2: {'isSpy': true},
+        },
+      );
+      final first = _client(host, 'private-one');
+      final second = _client(host, 'private-two');
+      final firstPrivate = first.incoming.firstWhere(
+        (message) => message.type == 'private_state_snapshot',
+      );
+      final secondPrivate = second.incoming.firstWhere(
+        (message) => message.type == 'private_state_snapshot',
+      );
+      await Future.wait([first.connect(), second.connect()]);
+
+      expect((await firstPrivate).payload['state'], {'word': 'ዳቦ'});
+      expect((await secondPrivate).payload['state'], {'isSpy': true});
+
+      first.close();
+      second.close();
       host.close();
     });
   });

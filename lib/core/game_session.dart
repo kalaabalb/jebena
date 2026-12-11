@@ -26,6 +26,21 @@ class GameSession {
   final void Function(String player, int points)? onScore;
   final void Function()? onComplete;
 
+  bool get isHost => transport.isHost;
+  int get localSeat => transport.seat ?? 0;
+  Stream<GameMessage> get messages => transport.incoming;
+
+  void sendMessage(GameMessage message) => transport.send(message);
+
+  void sendToSeat(int seat, GameMessage message) =>
+      transport.sendToSeat(seat, message);
+
+  void publishSnapshot(
+    Map<String, Object?> state, {
+    Map<int, Map<String, Object?>> privateBySeat = const {},
+  }) =>
+      transport.publishSnapshot(state, privateBySeat: privateBySeat);
+
   void reportScore(String player, int points) {
     transport.send(GameMessage.scoreReported(
       player: player,

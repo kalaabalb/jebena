@@ -46,6 +46,17 @@ abstract final class RoomDiscoveryProtocol {
     return port is int && port > 0 && port <= 65535 ? port : null;
   }
 
+  static DiscoveredRoom? parseReply(
+    List<int> data,
+    String sourceAddress,
+    String expectedRoomCode,
+  ) {
+    final port = replyPort(data, expectedRoomCode);
+    final address = InternetAddress.tryParse(sourceAddress);
+    if (port == null || address == null) return null;
+    return DiscoveredRoom(address: address.address, port: port);
+  }
+
   static Map<String, dynamic>? _decode(List<int> data) {
     try {
       final value = jsonDecode(utf8.decode(data));
@@ -53,6 +64,25 @@ abstract final class RoomDiscoveryProtocol {
     } on FormatException {
       return null;
     }
+  }
+}
+
+/// Keeps the first valid answer while rejecting malformed or wrong-code
+/// datagrams. This selection logic can be tested without opening a UDP socket.
+final class RoomDiscoverySelector {
+  RoomDiscoverySelector(this.roomCode);
+
+  final String roomCode;
+  DiscoveredRoom? _selected;
+
+  DiscoveredRoom? accept(List<int> packet, String sourceAddress) {
+    if (_selected != null) return null;
+    _selected = RoomDiscoveryProtocol.parseReply(
+      packet,
+      sourceAddress,
+      roomCode,
+    );
+    return _selected;
   }
 }
 
@@ -126,16 +156,15 @@ Future<DiscoveredRoom?> discoverRoom(
   final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
   socket.broadcastEnabled = true;
   final result = Completer<DiscoveredRoom?>();
+  final selector = RoomDiscoverySelector(roomCode);
   final subscription = socket.listen((event) {
     if (event != RawSocketEvent.read) return;
     Datagram? datagram;
     while ((datagram = socket.receive()) != null) {
       final packet = datagram!;
-      final port = RoomDiscoveryProtocol.replyPort(packet.data, roomCode);
-      if (port != null && !result.isCompleted) {
-        result.complete(
-          DiscoveredRoom(address: packet.address.address, port: port),
-        );
+      final room = selector.accept(packet.data, packet.address.address);
+      if (room != null && !result.isCompleted) {
+        result.complete(room);
       }
     }
   });

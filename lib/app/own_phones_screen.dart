@@ -5,6 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../core/net/net_game_transport.dart';
 import '../core/net/room_discovery.dart';
+import '../core/game_session.dart';
+import '../core/game_transport.dart';
+import '../core/score_entry.dart';
+import '../core/storage.dart';
+import '../games/spy/network_spy_screen.dart';
 import 'localization.dart';
 
 class OwnPhonesScreen extends StatefulWidget {
@@ -21,6 +26,10 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
   final _portController = TextEditingController();
   NetGameTransport? _transport;
   RoomDiscoveryHost? _discoveryHost;
+  StreamSubscription<GameMessage>? _clientGameSubscription;
+  Map<String, Object?>? _clientPublicState;
+  Map<String, Object?>? _clientPrivateState;
+  bool _enteredClientGame = false;
   String? _roomCode;
   String? _error;
   bool _busy = false;
@@ -31,6 +40,7 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
     _codeController.dispose();
     _addressController.dispose();
     _portController.dispose();
+    unawaited(_clientGameSubscription?.cancel());
     _transport?.close();
     final discovery = _discoveryHost;
     if (discovery != null) unawaited(discovery.close());
@@ -38,24 +48,30 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
   }
 
   Future<void> _host() async {
+    final strings = AppStrings.of(context);
     setState(() {
       _busy = true;
       _error = null;
     });
     NetGameTransport? transport;
+    RoomDiscoveryHost? discovery;
     try {
       final code = generateRoomCode();
       transport = await NetGameTransport.startHost(
         roomCode: code,
-        maxClients: 12,
+        maxClients: 11,
       );
-      final discovery = await RoomDiscoveryHost.start(
-        roomCode: code,
-        serverPort: transport.port!,
-      );
+      try {
+        discovery = await RoomDiscoveryHost.start(
+          roomCode: code,
+          serverPort: transport.port!,
+        );
+      } catch (_) {
+        _error = strings.text('network.discoveryUnavailable');
+      }
       if (!mounted) {
         transport.close();
-        await discovery.close();
+        if (discovery != null) await discovery.close();
         return;
       }
       setState(() {
@@ -91,39 +107,129 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
         address = typedAddress;
         final parsedPort = int.tryParse(_portController.text.trim());
         if (parsedPort == null || parsedPort < 1 || parsedPort > 65535) {
-          throw const FormatException(
-              'Enter the host port shown on its phone.');
+          throw StateError(strings.text('network.invalidPort'));
         }
         port = parsedPort;
       } else {
         final found = await discoverRoom(code);
         if (found == null) {
-          throw StateError('No room answered. Enter the host IP and port.');
+          throw StateError(strings.text('network.noRoom'));
         }
         address = found.address;
         port = found.port;
       }
+      const storage = JebenaStorage();
+      final clientKey = 'network.clientId.$code';
+      final clientId = await storage.readString(clientKey) ?? _newClientId();
+      await storage.writeString(clientKey, clientId);
       transport = NetGameTransport.client(
         serverAddress: address,
         serverPort: port,
         roomCode: code,
-        clientId: _newClientId(),
+        clientId: clientId,
         playerName: _nameController.text.trim().isEmpty
             ? strings.text('network.defaultName')
             : _nameController.text.trim(),
       );
+      _clientGameSubscription = transport.incoming.listen(_onClientMessage);
       await transport.connect();
       if (!mounted) {
         transport.close();
         return;
       }
       setState(() => _transport = transport);
+      _maybeEnterClientGame();
     } catch (error) {
       transport?.close();
       if (mounted) setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _onClientMessage(GameMessage message) {
+    if (message.type == 'state_snapshot') {
+      final value = message.payload['state'];
+      if (value is Map) {
+        _clientPublicState = Map<String, Object?>.from(value);
+        _maybeEnterClientGame();
+      }
+    } else if (message.type == 'private_state_snapshot') {
+      final value = message.payload['state'];
+      if (value is Map) {
+        _clientPrivateState = Map<String, Object?>.from(value);
+        _maybeEnterClientGame();
+      }
+    }
+  }
+
+  void _maybeEnterClientGame() {
+    final publicState = _clientPublicState;
+    final privateState = _clientPrivateState;
+    final transport = _transport;
+    if (_enteredClientGame ||
+        !mounted ||
+        transport == null ||
+        publicState?['phase'] != 'private' ||
+        privateState == null) {
+      return;
+    }
+    _enteredClientGame = true;
+    final names =
+        List<String>.from(publicState?['players'] as List? ?? const []);
+    final session = GameSession(
+      playerCount: names.length,
+      playerNames: names,
+      transport: transport,
+      gameId: 'spy',
+    );
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => NetworkSpyScreen(
+        session: session,
+        initialPublicState: publicState,
+        initialPrivateState: privateState,
+      ),
+    ));
+  }
+
+  Future<void> _startNetworkSpy() async {
+    final transport = _transport;
+    if (transport == null || !transport.isHost) return;
+    final strings = AppStrings.of(context);
+    final peers = transport.peers;
+    if (peers.length < 2 || peers.any((peer) => !peer.connected)) return;
+    final players = [
+      _nameController.text.trim().isEmpty
+          ? strings.text('network.defaultName')
+          : _nameController.text.trim(),
+      ...peers.map((peer) => peer.name),
+    ];
+    if (players.length < 3) return;
+    final scores = <String, int>{};
+    final session = GameSession(
+      playerCount: players.length,
+      playerNames: players,
+      gameId: 'spy',
+      transport: transport,
+      onScore: (player, points) => scores[player] = points,
+      onComplete: () async {
+        const storage = JebenaStorage();
+        final entries = await storage.readJsonList('scoreboard');
+        entries.add(ScoreEntry(
+          gameId: 'spy',
+          playedAt: DateTime.now(),
+          scores: Map<String, int>.from(scores),
+        ).toJson());
+        if (entries.length > 100) entries.removeRange(0, entries.length - 100);
+        await storage.writeJsonList('scoreboard', entries);
+        final discovery = _discoveryHost;
+        if (discovery != null) await discovery.close();
+        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      },
+    );
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => NetworkSpyScreen(session: session),
+    ));
   }
 
   String _newClientId() {
@@ -233,6 +339,30 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
                     ? strings.text('network.defaultName')
                     : _nameController.text.trim(),
                 strings: strings,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, textAlign: TextAlign.center),
+              ],
+              const SizedBox(height: 20),
+              StreamBuilder<List<NetPeer>>(
+                stream: transport.lobbyChanges,
+                initialData: transport.peers,
+                builder: (context, snapshot) {
+                  final peers = snapshot.data ?? transport.peers;
+                  final readyCount =
+                      peers.where((peer) => peer.connected).length;
+                  final allConnected = peers.every((peer) => peer.connected);
+                  return SizedBox(
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: readyCount >= 2 && allConnected
+                          ? _startNetworkSpy
+                          : null,
+                      child: Text(strings.text('network.startSpy')),
+                    ),
+                  );
+                },
               ),
             ] else ...[
               Center(

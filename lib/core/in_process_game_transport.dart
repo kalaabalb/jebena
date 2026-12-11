@@ -12,10 +12,14 @@ final class InProcessGameTransport implements GameTransport {
     required void Function(GameMessage) deliver,
     required bool Function() peerIsClosed,
     required void Function() markClosed,
+    required bool isHost,
+    required int seat,
   })  : _inbox = inbox,
         _deliver = deliver,
         _peerIsClosed = peerIsClosed,
-        _markClosed = markClosed;
+        _markClosed = markClosed,
+        _isHost = isHost,
+        _seat = seat;
 
   factory InProcessGameTransport() {
     late final InProcessGameTransport endpoint;
@@ -25,6 +29,8 @@ final class InProcessGameTransport implements GameTransport {
       deliver: (message) => inbox.add(message),
       peerIsClosed: () => endpoint._closed,
       markClosed: () {},
+      isHost: true,
+      seat: 0,
     );
     return endpoint;
   }
@@ -42,6 +48,8 @@ final class InProcessGameTransport implements GameTransport {
       },
       peerIsClosed: () => rightClosed,
       markClosed: () => leftClosed = true,
+      isHost: true,
+      seat: 0,
     );
     final right = InProcessGameTransport._(
       inbox: rightInbox,
@@ -51,6 +59,8 @@ final class InProcessGameTransport implements GameTransport {
       },
       peerIsClosed: () => leftClosed,
       markClosed: () => rightClosed = true,
+      isHost: false,
+      seat: 1,
     );
     return (left, right);
   }
@@ -59,16 +69,49 @@ final class InProcessGameTransport implements GameTransport {
   final void Function(GameMessage) _deliver;
   final bool Function() _peerIsClosed;
   final void Function() _markClosed;
+  final bool _isHost;
+  final int _seat;
   bool _closed = false;
 
   @override
   Stream<GameMessage> get incoming => _inbox.stream;
 
   @override
+  bool get isHost => _isHost;
+
+  @override
+  int? get seat => _seat;
+
+  @override
   void send(GameMessage message) {
     if (_closed) throw StateError('This transport is closed.');
     if (_peerIsClosed()) throw StateError('The receiving endpoint is closed.');
     _deliver(message);
+  }
+
+  @override
+  void sendToSeat(int seat, GameMessage message) => send(GameMessage(
+        type: message.type,
+        payload: message.payload,
+        seat: seat,
+        seq: message.seq,
+      ));
+
+  @override
+  void publishSnapshot(
+    Map<String, Object?> state, {
+    Map<int, Map<String, Object?>> privateBySeat = const {},
+  }) {
+    send(GameMessage(type: 'state_snapshot', payload: {'state': state}));
+    for (final entry in privateBySeat.entries) {
+      sendToSeat(
+        entry.key,
+        GameMessage(
+          type: 'private_state_snapshot',
+          payload: {'state': entry.value},
+        ),
+      );
+    }
   }
 
   @override

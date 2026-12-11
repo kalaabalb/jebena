@@ -156,9 +156,11 @@ final class NetGameTransport implements GameTransport {
   }
 
   String get clientId => _clientId;
+  @override
   int? get seat => _seat;
   InternetAddress? get boundAddress => _server?.address;
   int? get port => _server?.port;
+  @override
   bool get isHost => _isHost;
   NetConnectionState get connectionState => _state;
   List<NetPeer> get peers => List.unmodifiable(_lobby);
@@ -188,6 +190,7 @@ final class NetGameTransport implements GameTransport {
 
   /// Stores and broadcasts the current authoritative public state.
   /// Per-seat snapshots are delivered privately and replayed on reconnect.
+  @override
   void publishSnapshot(
     Map<String, Object?> state, {
     Map<int, Map<String, Object?>> privateBySeat = const {},
@@ -213,6 +216,7 @@ final class NetGameTransport implements GameTransport {
   }
 
   /// Sends private state or a private game event to a single connected seat.
+  @override
   void sendToSeat(int seat, GameMessage message) {
     if (!_isHost || _closed) return;
     final socket = _hostSockets[seat];

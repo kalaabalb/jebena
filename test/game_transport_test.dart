@@ -9,6 +9,10 @@ import 'package:jebena/core/in_process_game_transport.dart';
 void main() {
   test('in-process pair delivers messages to the peer only', () async {
     final (sender, receiver) = InProcessGameTransport.pair();
+    expect(sender.isHost, isTrue);
+    expect(sender.seat, 0);
+    expect(receiver.isHost, isFalse);
+    expect(receiver.seat, 1);
     final nextMessage = receiver.incoming.first;
     final message = GameMessage(
       type: 'player_action',
