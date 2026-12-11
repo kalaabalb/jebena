@@ -84,6 +84,44 @@ void main() {
       host.close();
     });
 
+    test('restarted client can begin its sequence again at one', () async {
+      final host = await _host();
+      final firstTransport = _client(host, 'restarted-client');
+      await firstTransport.connect();
+      for (var sequence = 1; sequence <= 5; sequence++) {
+        final incoming = host.incoming.first;
+        firstTransport.send(GameMessage(
+          type: 'intent',
+          payload: {'step': sequence},
+        ));
+        expect(
+            (await incoming.timeout(const Duration(seconds: 2))).seq, sequence);
+      }
+
+      final disconnected = host.lobbyChanges.firstWhere(
+        (peers) => peers.any((peer) => peer.seat == 1 && !peer.connected),
+      );
+      firstTransport.close();
+      await disconnected.timeout(const Duration(seconds: 2));
+
+      final restartedTransport = _client(host, 'restarted-client');
+      await restartedTransport.connect();
+      final restartedIntent = host.incoming.first;
+      restartedTransport.send(GameMessage(
+        type: 'intent',
+        payload: {'step': 'after_restart'},
+      ));
+
+      final received =
+          await restartedIntent.timeout(const Duration(seconds: 2));
+      expect(received.seat, 1);
+      expect(received.seq, 1);
+      expect(received.payload, {'step': 'after_restart'});
+
+      restartedTransport.close();
+      host.close();
+    });
+
     test('host closure is observable and later sends do not throw', () async {
       final host = await _host();
       final client = _client(host, 'closing-client');

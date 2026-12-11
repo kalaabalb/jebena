@@ -359,7 +359,7 @@ final class NetGameTransport implements GameTransport {
     _seatsByClientId[id] = seat;
     _namesBySeat[seat] = peer.name;
     _hostSockets[seat] = socket;
-    _lastClientSeqBySeat.putIfAbsent(seat, () => 0);
+    _lastClientSeqBySeat[seat] = 0;
     _publishLobby();
     _setConnectionState(NetConnectionStatus.connected, seat: seat);
     _sendHostSocket(
