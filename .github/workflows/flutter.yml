@@ -39,17 +39,24 @@ jobs:
               exit 1
             fi
           done
-          python3 - <<'PY'
-          import glob
+          manifest_root=build/app/intermediates/merged_manifests/release
+          if [[ ! -d "$manifest_root" ]]; then
+            echo "Merged release manifest directory not found: $manifest_root" >&2
+            exit 1
+          fi
+          mapfile -t manifests < <(find "$manifest_root" -type f -name AndroidManifest.xml -print)
+          if (( ${#manifests[@]} == 0 )); then
+            echo "No merged release AndroidManifest.xml found under $manifest_root" >&2
+            exit 1
+          fi
+          for manifest in "${manifests[@]}"; do
+            printf 'Merged release manifest: %s\n' "$manifest"
+          done
+          python3 - "${manifests[@]}" <<'PY'
           import sys
           import xml.etree.ElementTree as ET
 
-          manifests = glob.glob(
-              'build/app/intermediates/merged_manifests/release/'
-              'processReleaseManifest/*/AndroidManifest.xml'
-          )
-          if not manifests:
-              sys.exit('No merged release manifests were produced')
+          manifests = sys.argv[1:]
           android = '{http://schemas.android.com/apk/res/android}'
           allowed = {
               'android.permission.INTERNET',
