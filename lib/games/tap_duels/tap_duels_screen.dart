@@ -12,18 +12,21 @@ import '../../core/game_session.dart';
 import 'tap_duels_engine.dart';
 
 class TapDuelsScreen extends StatefulWidget {
-  const TapDuelsScreen({required this.session, super.key});
+  const TapDuelsScreen({required this.session, this.random, super.key});
   final GameSession session;
+  final Random? random;
 
   @override
   State<TapDuelsScreen> createState() => _TapDuelsScreenState();
 }
 
 class _TapDuelsScreenState extends State<TapDuelsScreen> {
-  final _random = Random();
+  late final Random _random = widget.random ?? Random();
   TapDuelMode? _mode;
   TapDuelState? _game;
   Timer? _timer;
+  Timer? _reactionDelayTimer;
+  Timer? _reactionTimeoutTimer;
   int _seconds = 10;
   int _reactionRounds = 0;
   bool _running = false;
@@ -39,7 +42,7 @@ class _TapDuelsScreenState extends State<TapDuelsScreen> {
           : strings.text('players.name', {'index': player + 1});
 
   void _start(TapDuelMode mode) {
-    _timer?.cancel();
+    _cancelTimers();
     _game = TapDuelState(playerCount: _players, mode: mode);
     _mode = mode;
     _seconds = mode == TapDuelMode.reaction ? 0 : 10;
@@ -51,8 +54,10 @@ class _TapDuelsScreenState extends State<TapDuelsScreen> {
     setState(() {});
     if (mode == TapDuelMode.sprint) {
       _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted || !_running) return;
         if (_seconds <= 1) {
           timer.cancel();
+          _timer = null;
           setState(() => _seconds = 0);
           _finishDuel();
         } else {
@@ -62,8 +67,10 @@ class _TapDuelsScreenState extends State<TapDuelsScreen> {
     } else if (mode == TapDuelMode.target) {
       _nextTarget();
       _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted || !_running) return;
         if (_seconds <= 1) {
           timer.cancel();
+          _timer = null;
           setState(() => _seconds = 0);
           _finishDuel();
         } else {
@@ -87,24 +94,42 @@ class _TapDuelsScreenState extends State<TapDuelsScreen> {
       _finishDuel();
       return;
     }
+    _cancelReactionTimers();
     _game!.startReaction();
     setState(() => _signal = false);
     final delay = 700 + _random.nextInt(2300);
-    _timer = Timer(Duration(milliseconds: delay), () {
+    _reactionDelayTimer = Timer(Duration(milliseconds: delay), () {
+      _reactionDelayTimer = null;
       if (!mounted || !_running) return;
       setState(() => _signal = true);
       HapticFeedback.mediumImpact();
-      _timer = Timer(const Duration(seconds: 3), _startReactionRound);
-      _timer = Timer(const Duration(seconds: 3), () {
-        if (!mounted || !_running) return;
-        _reactionRounds++;
-        if (_reactionRounds >= 5) {
-          _finishDuel();
-        } else {
-          _startReactionRound();
-        }
-      });
+      _reactionTimeoutTimer =
+          Timer(const Duration(seconds: 3), _missedReactionRound);
     });
+  }
+
+  void _missedReactionRound() {
+    _reactionTimeoutTimer = null;
+    if (!mounted || !_running) return;
+    _reactionRounds++;
+    if (_reactionRounds >= 5) {
+      _finishDuel();
+    } else {
+      _startReactionRound();
+    }
+  }
+
+  void _cancelReactionTimers() {
+    _reactionDelayTimer?.cancel();
+    _reactionDelayTimer = null;
+    _reactionTimeoutTimer?.cancel();
+    _reactionTimeoutTimer = null;
+  }
+
+  void _cancelTimers() {
+    _timer?.cancel();
+    _timer = null;
+    _cancelReactionTimers();
   }
 
   void _tap(int player) {
@@ -119,7 +144,8 @@ class _TapDuelsScreenState extends State<TapDuelsScreen> {
     }
     HapticFeedback.selectionClick();
     if (_mode == TapDuelMode.reaction && _game!.reactionWinner != null) {
-      _timer?.cancel();
+      _cancelReactionTimers();
+      _signal = false;
       _reactionRounds++;
       if (_reactionRounds >= 5) {
         _finishDuel();
@@ -132,8 +158,8 @@ class _TapDuelsScreenState extends State<TapDuelsScreen> {
   }
 
   void _finishDuel() {
+    _cancelTimers();
     if (!_running) return;
-    _timer?.cancel();
     setState(() => _running = false);
   }
 
@@ -149,7 +175,7 @@ class _TapDuelsScreenState extends State<TapDuelsScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _cancelTimers();
     super.dispose();
   }
 
@@ -178,6 +204,10 @@ class _TapDuelsScreenState extends State<TapDuelsScreen> {
                 Text(_status(strings),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineMedium),
+                if (mode == TapDuelMode.reaction)
+                  Text(strings.text('tap.round', {
+                    'round': _reactionRounds >= 5 ? 5 : _reactionRounds + 1,
+                  })),
                 if (!_running)
                   JebenaMascot(
                     size: 76,
