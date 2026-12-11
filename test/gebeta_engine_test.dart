@@ -43,18 +43,19 @@ void main() {
     );
   });
 
-  test('the reported relay cycle ends the move without losing seeds', () {
+  test('a relay capped at 2,000 seeds keeps all 24 seeds and passes turn', () {
     final state = GebetaState.fromPosition(
       pits: [1, 0, 1, 0, 2, 1, 0, 1, 0, 1, 2, 0],
+      captured: [15, 0],
       currentPlayer: 1,
     );
 
     final result = state.playPit(10);
 
     expect(result.state.currentPlayer, 0);
-    expect(_seedTotal(result.state), 9);
+    expect(_seedTotal(result.state), 24);
     expect(result.captured, isFalse);
-    expect(result.sowFrames.length, lessThanOrEqualTo(576));
+    expect(result.sowPath.length, lessThanOrEqualTo(2000));
   });
 
   test('2,000 random full games terminate and conserve all 48 seeds', () {
