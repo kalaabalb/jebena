@@ -89,6 +89,7 @@ final class NetGameTransport implements GameTransport {
   int _retryDelayMs = 250;
   bool _closed = false;
   bool _hostTerminated = false;
+  bool _joinsLocked = false;
   Map<String, Object?>? _latestSnapshot;
   List<NetPeer> _lobby = const [];
   NetConnectionState _state =
@@ -167,6 +168,14 @@ final class NetGameTransport implements GameTransport {
 
   Stream<NetConnectionState> get connectionStates => _connectionEvents.stream;
   Stream<List<NetPeer>> get lobbyChanges => _lobbyEvents.stream;
+
+  /// Prevents new identities from joining once the host starts a game.
+  /// Previously assigned clients may still reconnect to their seats.
+  void lockJoins() {
+    if (!_isHost) throw StateError('Only the host can lock joins.');
+    if (_closed) return;
+    _joinsLocked = true;
+  }
 
   @override
   Stream<GameMessage> get incoming => _incoming.stream;
@@ -336,6 +345,10 @@ final class NetGameTransport implements GameTransport {
       return null;
     }
     final existingSeat = _seatsByClientId[id];
+    if (_joinsLocked && existingSeat == null) {
+      _rejectJoin(socket, 'game_started');
+      return null;
+    }
     final seat = existingSeat ?? _findFreeSeat();
     if (seat == null) {
       _rejectJoin(socket, 'room_full');

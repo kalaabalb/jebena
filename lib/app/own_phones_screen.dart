@@ -205,6 +205,7 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
       ...peers.map((peer) => peer.name),
     ];
     if (players.length < 3) return;
+    transport.lockJoins();
     final scores = <String, int>{};
     final session = GameSession(
       playerCount: players.length,

@@ -122,6 +122,38 @@ void main() {
       host.close();
     });
 
+    test('locked room rejects new clients but lets known clients rejoin',
+        () async {
+      final host = await _host();
+      final original = _client(host, 'known-client');
+      await original.connect();
+      expect(original.seat, 1);
+      final disconnected = host.lobbyChanges.firstWhere(
+        (peers) => peers.any((peer) => peer.seat == 1 && !peer.connected),
+      );
+      original.close();
+      await disconnected.timeout(const Duration(seconds: 2));
+      host.lockJoins();
+
+      final unknown = _client(host, 'new-client');
+      await expectLater(
+        unknown.connect(),
+        throwsA(isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('game_started'),
+        )),
+      );
+      unknown.close();
+
+      final knownAgain = _client(host, 'known-client');
+      await knownAgain.connect();
+      expect(knownAgain.seat, 1);
+
+      knownAgain.close();
+      host.close();
+    });
+
     test('host closure is observable and later sends do not throw', () async {
       final host = await _host();
       final client = _client(host, 'closing-client');
