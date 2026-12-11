@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -154,6 +155,32 @@ void main() {
       host.close();
     });
 
+    test('closes a WebSocket that does not join before the handshake timeout',
+        () async {
+      final host = await _host(joinTimeout: const Duration(milliseconds: 60));
+      final socket = await _rawSocket(host);
+      final closed = _socketClosed(socket);
+
+      await closed.timeout(const Duration(seconds: 2));
+
+      expect(socket.closeCode, WebSocketStatus.policyViolation);
+      socket.close();
+      host.close();
+    });
+
+    test('closes a WebSocket that sends a frame larger than 16 KB', () async {
+      final host = await _host();
+      final socket = await _rawSocket(host);
+      final closed = _socketClosed(socket);
+
+      socket.add('x' * (16 * 1024 + 1));
+      await closed.timeout(const Duration(seconds: 2));
+
+      expect(socket.closeCode, WebSocketStatus.messageTooBig);
+      socket.close();
+      host.close();
+    });
+
     test('host closure is observable and later sends do not throw', () async {
       final host = await _host();
       final client = _client(host, 'closing-client');
@@ -217,11 +244,15 @@ void main() {
   });
 }
 
-Future<NetGameTransport> _host({int maxClients = 12}) =>
+Future<NetGameTransport> _host({
+  int maxClients = 12,
+  Duration joinTimeout = const Duration(seconds: 5),
+}) =>
     NetGameTransport.startHost(
       roomCode: '2468',
       address: InternetAddress.loopbackIPv4,
       maxClients: maxClients,
+      joinTimeout: joinTimeout,
     );
 
 NetGameTransport _client(NetGameTransport host, String id) =>
@@ -232,3 +263,22 @@ NetGameTransport _client(NetGameTransport host, String id) =>
       clientId: id,
       playerName: id,
     );
+
+Future<WebSocket> _rawSocket(NetGameTransport host) => WebSocket.connect(
+      'ws://127.0.0.1:${host.port}/game',
+    );
+
+Future<void> _socketClosed(WebSocket socket) {
+  final done = Completer<void>();
+  socket.listen(
+    (_) {},
+    onDone: () {
+      if (!done.isCompleted) done.complete();
+    },
+    onError: (Object error) {
+      if (!done.isCompleted) done.complete();
+    },
+    cancelOnError: true,
+  );
+  return done.future;
+}

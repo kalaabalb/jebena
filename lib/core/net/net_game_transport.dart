@@ -37,6 +37,7 @@ final class NetGameTransport implements GameTransport {
   NetGameTransport._host({
     required this.roomCode,
     required this.maxClients,
+    required this.joinTimeout,
   })  : _isHost = true,
         _clientId = '',
         _playerName = '',
@@ -54,6 +55,7 @@ final class NetGameTransport implements GameTransport {
         _playerName = playerName,
         _serverAddress = serverAddress,
         _serverPort = serverPort,
+        joinTimeout = const Duration(seconds: 5),
         maxClients = 0;
 
   final bool _isHost;
@@ -63,6 +65,7 @@ final class NetGameTransport implements GameTransport {
   final String? _serverAddress;
   final int _serverPort;
   final String roomCode;
+  final Duration joinTimeout;
 
   final StreamController<GameMessage> _incoming =
       StreamController<GameMessage>.broadcast();
@@ -100,14 +103,19 @@ final class NetGameTransport implements GameTransport {
     InternetAddress? address,
     int port = 0,
     int maxClients = 12,
+    Duration joinTimeout = const Duration(seconds: 5),
   }) async {
     _validateRoomCode(roomCode);
     if (maxClients < 1 || maxClients > 12) {
       throw ArgumentError.value(maxClients, 'maxClients', 'Use 1 to 12.');
     }
+    if (joinTimeout <= Duration.zero) {
+      throw ArgumentError.value(joinTimeout, 'joinTimeout');
+    }
     final transport = NetGameTransport._host(
       roomCode: roomCode,
       maxClients: maxClients,
+      joinTimeout: joinTimeout,
     );
     final server = await HttpServer.bind(
       address ?? InternetAddress.anyIPv4,
@@ -301,11 +309,30 @@ final class NetGameTransport implements GameTransport {
     }
     String? clientId;
     int? seat;
+    var closedBeforeJoin = false;
+    final joinTimer = Timer(joinTimeout, () {
+      if (seat == null) {
+        closedBeforeJoin = true;
+        _closeSocket(socket, WebSocketStatus.policyViolation, 'join_timeout');
+      }
+    });
     socket.listen(
       (data) {
+        if (closedBeforeJoin) return;
+        if (_isFrameTooLarge(data)) {
+          closedBeforeJoin = true;
+          joinTimer.cancel();
+          _closeSocket(
+            socket,
+            WebSocketStatus.messageTooBig,
+            'frame_too_large',
+          );
+          return;
+        }
         if (seat == null) {
           final joined = _acceptJoin(socket, data);
           if (joined != null) {
+            joinTimer.cancel();
             seat = joined.seat;
             clientId = joined.clientId;
           }
@@ -315,6 +342,7 @@ final class NetGameTransport implements GameTransport {
       },
       onError: (_) {},
       onDone: () {
+        joinTimer.cancel();
         final currentSeat = seat;
         final currentClientId = clientId;
         if (currentSeat != null && currentClientId != null) {
@@ -526,6 +554,14 @@ final class NetGameTransport implements GameTransport {
 
   void _handleClientFrame(Object? raw, int attempt, Completer<void> joined) {
     if (attempt != _clientAttempt) return;
+    if (_isFrameTooLarge(raw)) {
+      _closeSocket(
+        _clientSocket,
+        WebSocketStatus.messageTooBig,
+        'frame_too_large',
+      );
+      return;
+    }
     final message = _decodeMessage(raw);
     if (message == null) return;
     if (message.type == 'join_rejected') {
@@ -611,6 +647,11 @@ final class NetGameTransport implements GameTransport {
     } catch (_) {
       return null;
     }
+  }
+
+  static bool _isFrameTooLarge(Object? raw) {
+    if (raw is String) return utf8.encode(raw).length > 16 * 1024;
+    return raw is List<int> && raw.length > 16 * 1024;
   }
 
   static void _sendSocketMessage(WebSocket socket, GameMessage message) {
