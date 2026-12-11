@@ -10,3 +10,8 @@
 
 Two to four people share one screen. Results are reported to the session
 scoreboard. No internet or sensor access is used.
+
+## Needs author confirmation
+
+- Confirm that Tap Sprint, Quick Reaction, and Saffron Target match the intended
+  three mini-game rules.
