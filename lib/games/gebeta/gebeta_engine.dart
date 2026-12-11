@@ -85,6 +85,8 @@ class GebetaState {
     final sowPath = <int>[];
     final seenRelayStates = <String>{};
     seenRelayStates.add('${nextPits.join(',')}|$seeds|$lastPit');
+    var sownSeeds = 0;
+    var moveCapped = false;
 
     while (seeds > 0 || nextPits[lastPit] > 0) {
       while (seeds > 0) {
@@ -92,6 +94,7 @@ class GebetaState {
         final wasEmpty = nextPits[lastPit] == 0;
         nextPits[lastPit]++;
         seeds--;
+        sownSeeds++;
         if (sowFrames.length < 576) {
           sowPath.add(lastPit);
           sowFrames.add(
@@ -102,6 +105,12 @@ class GebetaState {
               isComplete: false,
             ),
           );
+        }
+        if (sownSeeds >= 2000) {
+          nextPits[lastPit] += seeds;
+          seeds = 0;
+          moveCapped = true;
+          break;
         }
         if (seeds == 0 && wasEmpty) {
           if (_owns(currentPlayer, lastPit)) {
@@ -127,7 +136,7 @@ class GebetaState {
           }
         }
       }
-      if (seeds == 0) break;
+      if (seeds == 0 || moveCapped) break;
     }
 
     var nextPlayer = 1 - currentPlayer;
