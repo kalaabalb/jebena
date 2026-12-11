@@ -11,13 +11,24 @@ abstract interface class GameTransport {
 
 /// Small JSON-safe event exchanged between a game and its session peers.
 class GameMessage {
-  GameMessage({required this.type, Map<String, Object?> payload = const {}})
-      : payload = Map<String, Object?>.unmodifiable(payload);
+  GameMessage({
+    required this.type,
+    Map<String, Object?> payload = const {},
+    this.seat,
+    this.seq = 0,
+  }) : payload = Map<String, Object?>.unmodifiable(payload);
 
   final String type;
   final Map<String, Object?> payload;
+  final int? seat;
+  final int seq;
 
-  Map<String, Object?> toJson() => {'type': type, 'payload': payload};
+  Map<String, Object?> toJson() => {
+        'type': type,
+        'payload': payload,
+        'seat': seat,
+        'seq': seq,
+      };
 
   factory GameMessage.fromJson(Map<String, Object?> json) {
     final payload = json['payload'];
@@ -26,6 +37,8 @@ class GameMessage {
       payload: payload == null
           ? const {}
           : Map<String, Object?>.from(payload as Map),
+      seat: json['seat'] as int?,
+      seq: json['seq'] as int? ?? 0,
     );
   }
 
@@ -52,11 +65,15 @@ class GameMessage {
   bool operator ==(Object other) =>
       other is GameMessage &&
       other.type == type &&
+      other.seat == seat &&
+      other.seq == seq &&
       _mapEquals(other.payload, payload);
 
   @override
   int get hashCode => Object.hash(
         type,
+        seat,
+        seq,
         payload.entries.fold<int>(
           0,
           (hash, entry) => hash ^ Object.hash(entry.key, entry.value),

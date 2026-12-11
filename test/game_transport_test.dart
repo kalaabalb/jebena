@@ -23,10 +23,11 @@ void main() {
   });
 
   test('messages round-trip through JSON without a socket', () {
-    final original = GameMessage.scoreReported(
-      player: 'ሀና',
-      points: 5,
-      roundNumber: 2,
+    final original = GameMessage(
+      type: 'score_reported',
+      payload: {'player': 'ሀና', 'points': 5, 'round': 2},
+      seat: 4,
+      seq: 29,
     );
     final encoded = jsonEncode(original.toJson());
     final decoded = GameMessage.fromJson(
