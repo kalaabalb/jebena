@@ -101,6 +101,7 @@ class _NetworkSpyScreenState extends State<NetworkSpyScreen> {
         _privateState = _privateFor(round.spy, 0, round.word, category);
         _privateBySeat = privateBySeat;
         _publicState = {
+          'game': 'spy',
           'phase': 'private',
           'players': widget.session.playerNames,
           'category': category,

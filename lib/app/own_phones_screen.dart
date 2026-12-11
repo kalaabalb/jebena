@@ -9,6 +9,7 @@ import '../core/game_session.dart';
 import '../core/game_transport.dart';
 import '../core/score_entry.dart';
 import '../core/storage.dart';
+import '../games/gebeta/network_gebeta_screen.dart';
 import '../games/spy/network_spy_screen.dart';
 import 'localization.dart';
 
@@ -167,11 +168,15 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
     final publicState = _clientPublicState;
     final privateState = _clientPrivateState;
     final transport = _transport;
+    final game = publicState?['game'];
+    final spyReady = game == 'spy' &&
+        publicState?['phase'] == 'private' &&
+        privateState != null;
+    final gebetaReady = game == 'gebeta';
     if (_enteredClientGame ||
         !mounted ||
         transport == null ||
-        publicState?['phase'] != 'private' ||
-        privateState == null) {
+        (!spyReady && !gebetaReady)) {
       return;
     }
     _enteredClientGame = true;
@@ -181,14 +186,19 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
       playerCount: names.length,
       playerNames: names,
       transport: transport,
-      gameId: 'spy',
+      gameId: game as String,
     );
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => NetworkSpyScreen(
-        session: session,
-        initialPublicState: publicState,
-        initialPrivateState: privateState,
-      ),
+      builder: (_) => game == 'spy'
+          ? NetworkSpyScreen(
+              session: session,
+              initialPublicState: publicState,
+              initialPrivateState: privateState,
+            )
+          : NetworkGebetaScreen(
+              session: session,
+              initialSnapshot: publicState,
+            ),
     ));
   }
 
@@ -213,24 +223,54 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
       gameId: 'spy',
       transport: transport,
       onScore: (player, points) => scores[player] = points,
-      onComplete: () async {
-        const storage = JebenaStorage();
-        final entries = await storage.readJsonList('scoreboard');
-        entries.add(ScoreEntry(
-          gameId: 'spy',
-          playedAt: DateTime.now(),
-          scores: Map<String, int>.from(scores),
-        ).toJson());
-        if (entries.length > 100) entries.removeRange(0, entries.length - 100);
-        await storage.writeJsonList('scoreboard', entries);
-        final discovery = _discoveryHost;
-        if (discovery != null) await discovery.close();
-        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
-      },
+      onComplete: () => _finishNetworkGame('spy', scores),
     );
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => NetworkSpyScreen(session: session),
     ));
+  }
+
+  Future<void> _startNetworkGebeta() async {
+    final transport = _transport;
+    if (transport == null || !transport.isHost) return;
+    final peers = transport.peers;
+    if (peers.length != 1 || !peers.single.connected) return;
+    final strings = AppStrings.of(context);
+    final players = [
+      _nameController.text.trim().isEmpty
+          ? strings.text('network.defaultName')
+          : _nameController.text.trim(),
+      peers.single.name,
+    ];
+    transport.lockJoins();
+    final scores = <String, int>{};
+    final session = GameSession(
+      playerCount: 2,
+      playerNames: players,
+      gameId: 'gebeta',
+      transport: transport,
+      onScore: (player, points) => scores[player] = points,
+      onComplete: () => _finishNetworkGame('gebeta', scores),
+    );
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => NetworkGebetaScreen(session: session),
+    ));
+  }
+
+  Future<void> _finishNetworkGame(
+      String gameId, Map<String, int> scores) async {
+    const storage = JebenaStorage();
+    final entries = await storage.readJsonList('scoreboard');
+    entries.add(ScoreEntry(
+      gameId: gameId,
+      playedAt: DateTime.now(),
+      scores: Map<String, int>.from(scores),
+    ).toJson());
+    if (entries.length > 100) entries.removeRange(0, entries.length - 100);
+    await storage.writeJsonList('scoreboard', entries);
+    final discovery = _discoveryHost;
+    if (discovery != null) await discovery.close();
+    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   String _newClientId() {
@@ -346,6 +386,22 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
                 Text(_error!, textAlign: TextAlign.center),
               ],
               const SizedBox(height: 20),
+              StreamBuilder<List<NetPeer>>(
+                stream: transport.lobbyChanges,
+                initialData: transport.peers,
+                builder: (context, snapshot) {
+                  final peers = snapshot.data ?? transport.peers;
+                  final canStart = peers.length == 1 && peers.single.connected;
+                  return SizedBox(
+                    height: 52,
+                    child: OutlinedButton(
+                      onPressed: canStart ? _startNetworkGebeta : null,
+                      child: Text(strings.text('network.startGebeta')),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
               StreamBuilder<List<NetPeer>>(
                 stream: transport.lobbyChanges,
                 initialData: transport.peers,
