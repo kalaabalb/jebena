@@ -1,4 +1,5 @@
 import '../core/jebena_game.dart';
+import 'tap_duels/tap_duels_game.dart';
 import 'fidel_duel/fidel_duel_game.dart';
 import 'gebeta/gebeta_game.dart';
 import 'act_it_out/act_it_out_game.dart';
@@ -14,6 +15,7 @@ final List<JebenaGame> gameRegistry = [
   actItOutGame,
   proverbsGame,
   riddlesGame,
+  tapDuelsGame,
   truthOrDareGame,
   fidelDuelGame,
 ];
