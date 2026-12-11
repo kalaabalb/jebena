@@ -9,4 +9,14 @@ void main() {
     expect(find.text('ብቻ'), findsOneWidget);
     expect(find.text('ስድስት እና ከዚያ በላይ'), findsOneWidget);
   });
+
+  testWidgets('own phones opens without starting a room', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.text('በሌሎች ስልኮች ይጫወቱ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ክፍል ይክፈቱ'), findsOneWidget);
+    expect(find.text('ክፍል ይቀላቀሉ'), findsOneWidget);
+    expect(find.textContaining('የክፍል ኮድ:'), findsNothing);
+  });
 }

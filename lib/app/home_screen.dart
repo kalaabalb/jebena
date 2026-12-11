@@ -4,6 +4,7 @@ import '../games/registry.dart';
 import 'jebena_pattern_border.dart';
 import 'localization.dart';
 import 'motion_settings.dart';
+import 'own_phones_screen.dart';
 import 'player_setup_screen.dart';
 import 'scoreboard_screen.dart';
 
@@ -73,6 +74,17 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Text(strings.text('home.prompt'),
               style: const TextStyle(fontSize: 24)),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 52,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const OwnPhonesScreen(),
+              )),
+              icon: const Icon(Icons.devices),
+              label: Text(strings.text('network.title')),
+            ),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,

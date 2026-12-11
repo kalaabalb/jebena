@@ -9,7 +9,7 @@ const int roomDiscoveryPort = 46217;
 class DiscoveredRoom {
   const DiscoveredRoom({required this.address, required this.port});
 
-  final InternetAddress address;
+  final String address;
   final int port;
 }
 
@@ -133,7 +133,9 @@ Future<DiscoveredRoom?> discoverRoom(
       final packet = datagram!;
       final port = RoomDiscoveryProtocol.replyPort(packet.data, roomCode);
       if (port != null && !result.isCompleted) {
-        result.complete(DiscoveredRoom(address: packet.address, port: port));
+        result.complete(
+          DiscoveredRoom(address: packet.address.address, port: port),
+        );
       }
     }
   });
@@ -148,4 +150,16 @@ Future<DiscoveredRoom?> discoverRoom(
     await subscription.cancel();
     socket.close();
   }
+}
+
+Future<List<String>> localIpv4Addresses() async {
+  final interfaces = await NetworkInterface.list(
+    type: InternetAddressType.IPv4,
+    includeLoopback: false,
+  );
+  return [
+    for (final interface in interfaces)
+      for (final address in interface.addresses)
+        if (!address.isLoopback && !address.isLinkLocal) address.address,
+  ];
 }
