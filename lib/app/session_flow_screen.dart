@@ -56,6 +56,8 @@ class _GameSessionFlowScreenState extends State<GameSessionFlowScreen> {
       playerNames: widget.session.playerNames,
       teamOnePlayers: widget.session.teamOnePlayers,
       teamTwoPlayers: widget.session.teamTwoPlayers,
+      teamOneSeats: widget.session.teamOneSeats,
+      teamTwoSeats: widget.session.teamTwoSeats,
       avatarIds: widget.session.avatarIds,
       gameId: _selectedGame.id,
       roundNumber: _round,

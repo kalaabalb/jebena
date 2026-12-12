@@ -62,8 +62,12 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
     RoomDiscoveryHost? discovery;
     try {
       final code = generateRoomCode();
+      final hostName = _nameController.text.trim().isEmpty
+          ? strings.text('network.defaultName')
+          : _nameController.text.trim();
       transport = await NetGameTransport.startHost(
         roomCode: code,
+        hostName: hostName,
         maxClients: 11,
       );
       try {
@@ -194,6 +198,10 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
           publicState?['teamOnePlayers'] as List? ?? const []),
       teamTwoPlayers: List<String>.from(
           publicState?['teamTwoPlayers'] as List? ?? const []),
+      teamOneSeats:
+          List<int>.from(publicState?['teamOneSeats'] as List? ?? const []),
+      teamTwoSeats:
+          List<int>.from(publicState?['teamTwoSeats'] as List? ?? const []),
       transport: transport,
       gameId: game as String,
     );
@@ -220,13 +228,10 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
   Future<void> _startNetworkSpy() async {
     final transport = _transport;
     if (transport == null || !transport.isHost) return;
-    final strings = AppStrings.of(context);
     final peers = transport.peers;
     if (peers.length < 2 || peers.any((peer) => !peer.connected)) return;
     final players = [
-      _nameController.text.trim().isEmpty
-          ? strings.text('network.defaultName')
-          : _nameController.text.trim(),
+      transport.hostName,
       ...peers.map((peer) => peer.name),
     ];
     if (players.length < 3) return;
@@ -250,11 +255,8 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
     if (transport == null || !transport.isHost) return;
     final peers = transport.peers;
     if (peers.length != 1 || !peers.single.connected) return;
-    final strings = AppStrings.of(context);
     final players = [
-      _nameController.text.trim().isEmpty
-          ? strings.text('network.defaultName')
-          : _nameController.text.trim(),
+      transport.hostName,
       peers.single.name,
     ];
     transport.lockJoins();
@@ -279,13 +281,15 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
       ..sort((a, b) => a.seat.compareTo(b.seat));
     if (peers.isEmpty || peers.any((peer) => !peer.connected)) return;
     final strings = AppStrings.of(context);
-    final hostName = _nameController.text.trim().isEmpty
-        ? strings.text('network.defaultName')
-        : _nameController.text.trim();
+    final hostName = transport.hostName;
     final players = [hostName, ...peers.map((peer) => peer.name)];
     final data = DataService();
     await data.loadGameSets();
-    if (!mounted || data.gameSets.isEmpty) return;
+    if (!mounted) return;
+    if (data.gameSets.isEmpty) {
+      setState(() => _error = strings.text('network.noQuestionSets'));
+      return;
+    }
     final setup = await showDialog<({GameSet set, TeamSplit teams})>(
       context: context,
       builder: (context) => _NetworkFidelSetupDialog(
@@ -310,6 +314,8 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
       playerNames: players,
       teamOnePlayers: setup.teams.teamOne,
       teamTwoPlayers: setup.teams.teamTwo,
+      teamOneSeats: setup.teams.teamOneSeats,
+      teamTwoSeats: setup.teams.teamTwoSeats,
       gameId: 'fidel_duel',
       transport: transport,
       onScore: (player, points) => scores[player] = points,
@@ -442,9 +448,7 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
               const SizedBox(height: 8),
               _PeerList(
                 transport: transport,
-                hostName: _nameController.text.trim().isEmpty
-                    ? strings.text('network.defaultName')
-                    : _nameController.text.trim(),
+                hostName: transport.hostName,
                 strings: strings,
               ),
               if (_error != null) ...[
@@ -572,7 +576,7 @@ class _NetworkFidelSetupDialogState extends State<_NetworkFidelSetupDialog> {
                 for (final set in widget.sets)
                   DropdownMenuItem(
                     value: set,
-                    enabled: set.questions.length >= 6,
+                    enabled: hasCompleteFidelNetworkSet(set.questions),
                     child: Text(strings.text('network.questionSet', {
                       'set': set.id,
                     })),
@@ -582,6 +586,11 @@ class _NetworkFidelSetupDialogState extends State<_NetworkFidelSetupDialog> {
                 if (set != null) setState(() => _selectedSet = set);
               },
             ),
+            if (!hasCompleteFidelNetworkSet(_selectedSet.questions))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(strings.text('network.needSixQuestions')),
+              ),
             for (var index = 0; index < widget.players.length; index++)
               DropdownButton<bool>(
                 value: _teamOne[index],
@@ -612,7 +621,8 @@ class _NetworkFidelSetupDialogState extends State<_NetworkFidelSetupDialog> {
           child: Text(strings.text('common.cancel')),
         ),
         FilledButton(
-          onPressed: _validTeams && _selectedSet.questions.length >= 6
+          onPressed: _validTeams &&
+                  hasCompleteFidelNetworkSet(_selectedSet.questions)
               ? () => Navigator.pop(context, (
                     set: _selectedSet,
                     teams: TeamSplit.fromAssignments(widget.players, _teamOne),

@@ -7,6 +7,8 @@ class GameSession {
     this.playerNames = const [],
     this.teamOnePlayers = const [],
     this.teamTwoPlayers = const [],
+    this.teamOneSeats = const [],
+    this.teamTwoSeats = const [],
     this.gameId,
     this.avatarIds = const [],
     this.roundNumber = 1,
@@ -19,6 +21,8 @@ class GameSession {
   final List<String> playerNames;
   final List<String> teamOnePlayers;
   final List<String> teamTwoPlayers;
+  final List<int> teamOneSeats;
+  final List<int> teamTwoSeats;
   final List<int> avatarIds;
   final String? gameId;
   final int roundNumber;

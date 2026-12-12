@@ -8,8 +8,11 @@ import '../../core/game_transport.dart';
 import 'models/question.dart';
 import 'scoring.dart';
 
-/// Host-authoritative own-phones version of the existing word quiz.
-/// The host keeps the question data; clients receive only the four choices.
+bool hasCompleteFidelNetworkSet(List<QuestionData> questions) =>
+    questions.length >= 6;
+
+/// Host-authoritative own-phones version of Fidel Word Duel.
+/// The accepted answer list stays on the host until answers are revealed.
 class NetworkFidelDuelScreen extends StatefulWidget {
   const NetworkFidelDuelScreen({
     required this.session,
@@ -28,28 +31,38 @@ class NetworkFidelDuelScreen extends StatefulWidget {
 
 class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
   static const _roundSeconds = 30;
+  static const _maxSubmissionsPerSeat = 12;
+  static const _maxAnswerLength = 40;
+
   late final StreamSubscription<GameMessage> _messages;
+  final _answerController = TextEditingController();
   Timer? _timer;
   int _questionIndex = 0;
   int _secondsLeft = _roundSeconds;
   final List<int> _scores = [0, 0];
   final List<int> _answerCounts = [0, 0];
-  final Map<int, int> _answersBySeat = {};
+  final Map<int, int> _submissionsBySeat = {};
   final List<Set<String>> _acceptedByTeam = [<String>{}, <String>{}];
-  List<String> _options = const [];
+  String _questionWord = '';
+  String _questionText = '';
+  List<String> _revealedAnswers = const [];
   String _phase = 'question';
-  bool _localAnswered = false;
+  bool _localFeedbackKnown = false;
+  bool _localAnswerAccepted = false;
+  int _localSubmissionCount = 0;
+  int _lastSnapshotQuestionIndex = -1;
   bool _reported = false;
 
   bool get _isHost => widget.session.isHost;
   int get _localSeat => widget.session.localSeat;
+  QuestionData get _currentQuestion => widget.questions[_questionIndex];
 
   @override
   void initState() {
     super.initState();
     _messages = widget.session.messages.listen(_onMessage);
     if (_isHost) {
-      if (widget.questions.length < 6) {
+      if (!hasCompleteFidelNetworkSet(widget.questions)) {
         throw ArgumentError('Fidel Word Duel needs six questions.');
       }
       _beginQuestion();
@@ -60,21 +73,39 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
 
   void _onMessage(GameMessage message) {
     if (!mounted) return;
-    if (message.type == 'state_snapshot') {
+    if (_isHost && message.type == 'intent') {
+      _acceptAnswer(message);
+    } else if (!_isHost && message.type == 'answer_result') {
+      if (message.payload['questionIndex'] != _questionIndex) return;
+      setState(() {
+        _localFeedbackKnown = true;
+        _localAnswerAccepted = message.payload['accepted'] == true;
+      });
+    } else if (message.type == 'state_snapshot') {
       final state = message.payload['state'];
       if (state is Map) _readSnapshot(Map<String, Object?>.from(state));
-    } else if (_isHost && message.type == 'intent') {
-      _acceptAnswer(message);
     }
   }
 
   void _readSnapshot(Map<String, Object?>? state) {
     if (state == null || state['game'] != 'fidel_duel') return;
+    final questionIndex = state['questionIndex'] as int? ?? 0;
+    if (questionIndex != _lastSnapshotQuestionIndex) {
+      _lastSnapshotQuestionIndex = questionIndex;
+      _localSubmissionCount = 0;
+      _localFeedbackKnown = false;
+      _localAnswerAccepted = false;
+      _answerController.clear();
+    }
     setState(() {
-      _questionIndex = state['questionIndex'] as int? ?? 0;
+      _questionIndex = questionIndex;
       _secondsLeft = state['secondsLeft'] as int? ?? 0;
       _phase = state['phase'] as String? ?? 'question';
-      _options = List<String>.from(state['options'] as List? ?? const []);
+      _questionWord = state['questionWord'] as String? ?? '';
+      _questionText = state['questionText'] as String? ?? '';
+      _revealedAnswers = List<String>.from(
+        state['acceptedAnswers'] as List? ?? const [],
+      );
       final scores = state['scores'];
       if (scores is List && scores.length == 2) {
         _scores[0] = scores[0] as int;
@@ -85,23 +116,24 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
         _answerCounts[0] = answerCounts[0] as int;
         _answerCounts[1] = answerCounts[1] as int;
       }
-      final answeredSeats = state['answeredSeats'];
-      _localAnswered = answeredSeats is List &&
-          answeredSeats.cast<int>().contains(_localSeat);
     });
   }
 
   void _beginQuestion() {
     _timer?.cancel();
-    _answersBySeat.clear();
+    _submissionsBySeat.clear();
     _acceptedByTeam[0].clear();
     _acceptedByTeam[1].clear();
     _answerCounts[0] = 0;
     _answerCounts[1] = 0;
-    _localAnswered = false;
+    _localFeedbackKnown = false;
+    _localAnswerAccepted = false;
+    _localSubmissionCount = 0;
+    _revealedAnswers = const [];
+    _questionWord = _currentQuestion.word;
+    _questionText = _currentQuestion.question;
     _secondsLeft = _roundSeconds;
     _phase = 'question';
-    _options = widget.questions[_questionIndex].answers.take(4).toList();
     _publish();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || _phase != 'question') {
@@ -120,57 +152,82 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
     });
   }
 
-  void _submitAnswer(int choice) {
-    if (_phase != 'question' || _localAnswered || choice < 0 || choice >= 4) {
+  void _submitAnswer() {
+    final answer = _answerController.text.trim();
+    if (_phase != 'question' ||
+        answer.isEmpty ||
+        answer.length > _maxAnswerLength ||
+        _localSubmissionCount >= _maxSubmissionsPerSeat) {
       return;
     }
+    _answerController.clear();
+    _localSubmissionCount++;
+    _localFeedbackKnown = false;
     if (_isHost) {
       _acceptAnswer(GameMessage(
         type: 'intent',
-        seat: 0,
-        payload: {'action': 'answer', 'choice': choice},
+        seat: _localSeat,
+        payload: {'action': 'answer', 'text': answer},
       ));
     } else {
-      setState(() => _localAnswered = true);
+      setState(() {});
       widget.session.sendMessage(GameMessage(
         type: 'intent',
-        payload: {'action': 'answer', 'choice': choice},
+        payload: {'action': 'answer', 'text': answer},
       ));
     }
   }
 
   void _acceptAnswer(GameMessage message) {
     final seat = message.seat;
-    final choice = message.payload['choice'];
-    if (_phase != 'question' ||
-        message.payload['action'] != 'answer' ||
+    final text = message.payload['text'];
+    if (message.payload['action'] != 'answer' ||
         seat == null ||
         seat < 0 ||
         seat >= widget.session.playerCount ||
-        choice is! int ||
-        choice < 0 ||
-        choice >= _options.length ||
-        _answersBySeat.containsKey(seat)) {
+        text is! String) {
       return;
     }
-    final player = seat < widget.session.playerNames.length
-        ? widget.session.playerNames[seat]
-        : null;
-    final team =
-        player != null && widget.session.teamTwoPlayers.contains(player)
-            ? 1
-            : 0;
-    _answersBySeat[seat] = choice;
-    _acceptedByTeam[team].add(_options[choice]);
-    _answerCounts[team] = _acceptedByTeam[team].length;
-    if (seat == _localSeat) _localAnswered = true;
-    _publish();
-    if (_answersBySeat.length >= widget.session.playerCount) {
-      _finishQuestion();
-    } else if (mounted) {
-      setState(() {});
+    if (_phase != 'question') {
+      _sendAnswerResult(seat, false, _questionIndex);
+      return;
     }
+    final count = _submissionsBySeat[seat] ?? 0;
+    if (count >= _maxSubmissionsPerSeat || text.length > _maxAnswerLength) {
+      _sendAnswerResult(seat, false, _questionIndex);
+      return;
+    }
+    _submissionsBySeat[seat] = count + 1;
+    final normalized = normalizeFidelAnswer(text);
+    final correct = normalized.isNotEmpty &&
+        _currentQuestion.answers.map(normalizeFidelAnswer).contains(normalized);
+    if (correct) {
+      final team = _teamForSeat(seat);
+      _acceptedByTeam[team].add(normalized);
+      _answerCounts[team] = _acceptedByTeam[team].length;
+    }
+    if (seat == _localSeat) {
+      _localFeedbackKnown = true;
+      _localAnswerAccepted = correct;
+    } else {
+      _sendAnswerResult(seat, correct, _questionIndex);
+    }
+    _publish();
+    if (mounted) setState(() {});
   }
+
+  void _sendAnswerResult(int seat, bool accepted, int questionIndex) {
+    widget.session.sendToSeat(
+      seat,
+      GameMessage(
+        type: 'answer_result',
+        payload: {'accepted': accepted, 'questionIndex': questionIndex},
+      ),
+    );
+  }
+
+  int _teamForSeat(int seat) =>
+      widget.session.teamTwoSeats.contains(seat) ? 1 : 0;
 
   void _finishQuestion() {
     if (!_isHost || _phase != 'question') return;
@@ -181,14 +238,28 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
         timerSeconds: _secondsLeft,
       );
     }
-    if (_questionIndex == 5) {
-      _phase = 'finished';
-      _publish();
-    } else {
-      _questionIndex++;
-      _beginQuestion();
-    }
+    _phase = 'reveal';
+    _revealedAnswers = List<String>.unmodifiable(_currentQuestion.answers);
+    _publish();
     if (mounted) setState(() {});
+  }
+
+  void _next() {
+    if (!_isHost) return;
+    if (_phase == 'question') {
+      _finishQuestion();
+      return;
+    }
+    if (_phase == 'reveal') {
+      if (_questionIndex == 5) {
+        setState(() => _phase = 'finished');
+        _publish();
+      } else {
+        _questionIndex++;
+        _beginQuestion();
+        if (mounted) setState(() {});
+      }
+    }
   }
 
   void _publish() {
@@ -198,24 +269,28 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
       'players': widget.session.playerNames,
       'teamOnePlayers': widget.session.teamOnePlayers,
       'teamTwoPlayers': widget.session.teamTwoPlayers,
+      'teamOneSeats': widget.session.teamOneSeats,
+      'teamTwoSeats': widget.session.teamTwoSeats,
       'questionIndex': _questionIndex,
+      'questionWord': _questionWord,
+      'questionText': _questionText,
       'secondsLeft': _secondsLeft,
       'scores': List<int>.of(_scores),
       'answerCounts': List<int>.of(_answerCounts),
       'phase': _phase,
-      'options': List<String>.of(_options),
-      'answeredSeats': _answersBySeat.keys.toList(),
+      if (_phase == 'reveal') 'acceptedAnswers': _revealedAnswers,
     });
   }
 
   void _finishGame() {
     if (_reported) return;
     _reported = true;
-    for (final player in widget.session.teamOnePlayers) {
-      widget.session.reportScore(player, _scores[0]);
-    }
-    for (final player in widget.session.teamTwoPlayers) {
-      widget.session.reportScore(player, _scores[1]);
+    for (var seat = 0; seat < widget.session.playerNames.length; seat++) {
+      final team = _teamForSeat(seat);
+      widget.session.reportScore(
+        widget.session.playerNames[seat],
+        _scores[team],
+      );
     }
     widget.session.completeRound();
   }
@@ -223,6 +298,7 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _answerController.dispose();
     unawaited(_messages.cancel());
     super.dispose();
   }
@@ -230,18 +306,10 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final team = widget.session.teamTwoPlayers.contains(
-      _localSeat < widget.session.playerNames.length
-          ? widget.session.playerNames[_localSeat]
-          : '',
-    )
-        ? 1
-        : 0;
+    final team = _teamForSeat(_localSeat);
     final teamOneName = strings.text('team.one');
     final teamTwoName = strings.text('team.two');
-    final question = _isHost && _phase == 'question'
-        ? widget.questions[_questionIndex]
-        : null;
+    final current = _isHost ? _currentQuestion : null;
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('game.fidelDuel'))),
       body: SafeArea(
@@ -266,44 +334,109 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
             ),
             const SizedBox(height: 20),
             if (_phase == 'question') ...[
-              if (_isHost) ...[
-                Text(
-                  question?.word ?? '',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(question?.question ?? '', textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                Text(
-                  strings.text('fidel.networkTimer', {'seconds': _secondsLeft}),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-              ] else
-                Text(
-                  strings.text('fidel.networkTeam', {
-                    'team': team == 0 ? teamOneName : teamTwoName,
-                  }),
-                  style: Theme.of(context).textTheme.titleLarge,
-                  textAlign: TextAlign.center,
-                ),
+              Text(
+                _isHost ? current!.word : _questionWord,
+                style: Theme.of(context).textTheme.headlineMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _isHost ? current!.question : _questionText,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                strings.text('fidel.networkTimer', {'seconds': _secondsLeft}),
+                style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 20),
-              for (var index = 0; index < _options.length; index++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: SizedBox(
-                    height: 52,
-                    child: FilledButton(
-                      key: ValueKey('fidel-answer-$index'),
-                      onPressed:
-                          _localAnswered ? null : () => _submitAnswer(index),
-                      child: Text(_options[index]),
-                    ),
+              TextField(
+                key: const ValueKey('fidel-answer-field'),
+                controller: _answerController,
+                maxLength: _maxAnswerLength,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submitAnswer(),
+                decoration: InputDecoration(
+                  labelText: strings.text('fidel.networkAnswerLabel'),
+                ),
+              ),
+              SizedBox(
+                height: 52,
+                child: FilledButton(
+                  key: const ValueKey('fidel-add-answer'),
+                  onPressed: _localSubmissionCount >= _maxSubmissionsPerSeat
+                      ? null
+                      : _submitAnswer,
+                  child: Text(strings.text('fidel.networkAdd')),
+                ),
+              ),
+              Text(
+                strings.text('fidel.networkSubmissionCount', {
+                  'count': _localSubmissionCount,
+                  'max': _maxSubmissionsPerSeat,
+                }),
+                textAlign: TextAlign.center,
+              ),
+              if (_localFeedbackKnown)
+                Text(
+                  strings.text(_localAnswerAccepted
+                      ? 'fidel.networkAccepted'
+                      : 'fidel.networkNotAccepted'),
+                  textAlign: TextAlign.center,
+                ),
+              const SizedBox(height: 12),
+              if (_isHost)
+                SizedBox(
+                  height: 52,
+                  child: OutlinedButton(
+                    key: const ValueKey('fidel-next'),
+                    onPressed: _next,
+                    child: Text(strings.text('fidel.networkNext')),
                   ),
                 ),
-              if (_localAnswered)
-                Text(strings.text('fidel.networkWaiting'),
+              const SizedBox(height: 12),
+              Text(
+                strings.text('fidel.networkTeamCount', {
+                  'teamOne': teamOneName,
+                  'countOne': _answerCounts[0],
+                  'teamTwo': teamTwoName,
+                  'countTwo': _answerCounts[1],
+                }),
+                textAlign: TextAlign.center,
+              ),
+            ] else if (_phase == 'reveal') ...[
+              Text(
+                _isHost ? current!.word : _questionWord,
+                style: Theme.of(context).textTheme.headlineMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _isHost ? current!.question : _questionText,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(strings.text('fidel.networkReveal'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              for (final answer in _revealedAnswers)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(answer, textAlign: TextAlign.center),
+                ),
+              if (_isHost)
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    key: const ValueKey('fidel-next'),
+                    onPressed: _next,
+                    child: Text(strings.text('fidel.networkNext')),
+                  ),
+                )
+              else
+                Text(strings.text('network.waitHost'),
                     textAlign: TextAlign.center),
             ] else ...[
               Text(
@@ -337,16 +470,12 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
-            Text(
-              strings.text('fidel.networkPoints', {
-                'points': _answerCounts[team],
-              }),
-              style: Theme.of(context).textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
           ],
         ),
       ),
     );
   }
 }
+
+String normalizeFidelAnswer(String value) =>
+    value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();

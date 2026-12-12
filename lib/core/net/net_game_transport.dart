@@ -38,6 +38,7 @@ final class NetGameTransport implements GameTransport {
     required this.roomCode,
     required this.maxClients,
     required this.joinTimeout,
+    required this.hostName,
   })  : _isHost = true,
         _clientId = '',
         _playerName = '',
@@ -55,6 +56,7 @@ final class NetGameTransport implements GameTransport {
         _playerName = playerName,
         _serverAddress = serverAddress,
         _serverPort = serverPort,
+        hostName = '',
         joinTimeout = const Duration(seconds: 5),
         maxClients = 0;
 
@@ -65,6 +67,7 @@ final class NetGameTransport implements GameTransport {
   final String? _serverAddress;
   final int _serverPort;
   final String roomCode;
+  final String hostName;
   final Duration joinTimeout;
 
   final StreamController<GameMessage> _incoming =
@@ -100,6 +103,7 @@ final class NetGameTransport implements GameTransport {
 
   static Future<NetGameTransport> startHost({
     required String roomCode,
+    String hostName = 'Host',
     InternetAddress? address,
     int port = 0,
     int maxClients = 12,
@@ -116,6 +120,7 @@ final class NetGameTransport implements GameTransport {
       roomCode: roomCode,
       maxClients: maxClients,
       joinTimeout: joinTimeout,
+      hostName: _boundedName(hostName),
     );
     final server = await HttpServer.bind(
       address ?? InternetAddress.anyIPv4,
@@ -389,11 +394,7 @@ final class NetGameTransport implements GameTransport {
     final peer = NetPeer(
       seat: seat,
       clientId: id,
-      name: name.trim().isEmpty
-          ? 'Player'
-          : (name.trim().length > 32
-              ? name.trim().substring(0, 32)
-              : name.trim()),
+      name: _uniqueName(name, seat),
       connected: true,
     );
     _clientIdsBySeat[seat] = id;
@@ -411,6 +412,30 @@ final class NetGameTransport implements GameTransport {
     );
     _sendCurrentSnapshot(socket, seat);
     return peer;
+  }
+
+  String _uniqueName(String requested, int seat) {
+    final base = _boundedName(requested);
+    final used = <String>{
+      if (seat != 0) hostName.toLowerCase(),
+      for (final entry in _namesBySeat.entries)
+        if (entry.key != seat) entry.value.toLowerCase(),
+    };
+    if (!used.contains(base.toLowerCase())) return base;
+    for (var suffix = 2;; suffix++) {
+      final tail = ' $suffix';
+      final prefixLength = 32 - tail.length;
+      final baseLength =
+          base.length > prefixLength ? prefixLength : base.length;
+      final candidate = '${base.substring(0, baseLength)}$tail';
+      if (!used.contains(candidate.toLowerCase())) return candidate;
+    }
+  }
+
+  static String _boundedName(String value) {
+    final trimmed = value.trim();
+    final name = trimmed.isEmpty ? 'Player' : trimmed;
+    return name.length > 32 ? name.substring(0, 32) : name;
   }
 
   int? _findFreeSeat() {

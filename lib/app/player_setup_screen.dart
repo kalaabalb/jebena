@@ -88,12 +88,16 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
         : TeamSplit(
             teamOne: profiles.isEmpty ? [] : [profiles.first.name],
             teamTwo: profiles.length < 2 ? [] : [profiles[1].name],
+            teamOneSeats: profiles.isEmpty ? [] : [0],
+            teamTwoSeats: profiles.length < 2 ? [] : [1],
           );
     final session = GameSession(
       playerCount: widget.playerCount,
       playerNames: profiles.map((profile) => profile.name).toList(),
       teamOnePlayers: teams.teamOne,
       teamTwoPlayers: teams.teamTwo,
+      teamOneSeats: teams.teamOneSeats,
+      teamTwoSeats: teams.teamTwoSeats,
       avatarIds: profiles.map((profile) => profile.avatarId).toList(),
       gameId: widget.game.id,
     );

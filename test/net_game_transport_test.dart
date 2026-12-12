@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jebena/core/game_transport.dart';
 import 'package:jebena/core/net/net_game_transport.dart';
+import 'package:jebena/core/team_split.dart';
 
 void main() {
   group('NetGameTransport loopback', () {
@@ -212,6 +213,46 @@ void main() {
       for (final client in clients) {
         client.close();
       }
+      host.close();
+    });
+
+    test('duplicate lobby names get unique labels and teams retain seat ids',
+        () async {
+      final host = await NetGameTransport.startHost(
+        roomCode: '2468',
+        hostName: 'Host',
+        address: InternetAddress.loopbackIPv4,
+        maxClients: 2,
+      );
+      final first = NetGameTransport.client(
+        serverAddress: '127.0.0.1',
+        serverPort: host.port!,
+        roomCode: '2468',
+        clientId: 'same-name-one',
+        playerName: 'Same name',
+      );
+      final second = NetGameTransport.client(
+        serverAddress: '127.0.0.1',
+        serverPort: host.port!,
+        roomCode: '2468',
+        clientId: 'same-name-two',
+        playerName: 'Same name',
+      );
+      await first.connect();
+      await second.connect();
+
+      expect(first.seat, 1);
+      expect(second.seat, 2);
+      expect(host.peers.map((peer) => peer.name), ['Same name', 'Same name 2']);
+      final split = TeamSplit.fromAssignments(
+        [host.hostName, ...host.peers.map((peer) => peer.name)],
+        const [true, false, false],
+      );
+      expect(split.teamOneSeats, [0]);
+      expect(split.teamTwoSeats, [1, 2]);
+
+      first.close();
+      second.close();
       host.close();
     });
 

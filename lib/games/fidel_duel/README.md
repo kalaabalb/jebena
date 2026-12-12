@@ -13,12 +13,19 @@ as a draw. The source rules define no additional penalties.
 
 ## Own phones
 
-In the network version, the host keeps the selected set and shows each question
-with a 30-second timer. Other phones receive four choices and answer for their
-assigned team. The host accepts the first answer from each seat for that
-question. A choice already counted for that team does not score twice. At the
-end of the timer, or after every seat has answered, each team gets one point per
-distinct choice plus the existing five-seconds-remaining bonus. The network
-version currently uses the first four entries in each question's answer list as
-its choices; confirm that choice presentation and scoring variant before
-extending the content packs.
+Every phone shows the question word and text. Players type answers and can
+submit several during the 30-second round; the host can also submit. The host
+checks exact answers after trimming outer whitespace, collapsing inner spaces,
+and ignoring case. Each accepted answer scores once per team, even if several
+teammates type it. Wrong answers do not score. Each seat may submit at most 12
+answers of up to 40 characters per question. Phones receive private accepted /
+not-accepted feedback and see team answer counts. The host can end a round early
+with Next. At round end, all phones see the question's accepted answers; Next
+advances through six questions. Team scores use the existing per-answer point
+and five-seconds-remaining bonus.
+
+### Needs author confirmation
+
+- Confirm the matching rules: trim outer whitespace, collapse internal
+  whitespace runs to one space, ignore case, and otherwise require an exact
+  match (no fuzzy matching).

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,27 +7,38 @@ import 'package:jebena/core/game_session.dart';
 import 'package:jebena/core/game_transport.dart';
 import 'package:jebena/core/in_process_game_transport.dart';
 import 'package:jebena/core/net/net_game_transport.dart';
+import 'package:jebena/core/team_split.dart';
 import 'package:jebena/games/fidel_duel/models/question.dart';
 import 'package:jebena/games/fidel_duel/network_fidel_duel_screen.dart';
 
-List<QuestionData> _questions() => [
-      for (var index = 0; index < 6; index++)
+List<QuestionData> _questions({int count = 6}) => [
+      for (var index = 0; index < count; index++)
         QuestionData(
           word: 'clue $index',
           question: 'question text $index',
-          answers: ['answer 0', 'answer 1', 'answer 2', 'answer 3', 'extra'],
+          answers: const ['Mango', 'Red Apple', 'Blue Berry', 'Pear'],
         ),
     ];
 
 void main() {
-  testWidgets('client gets choices without the question text', (tester) async {
-    final (hostTransport, transport) = InProcessGameTransport.pair();
+  test('a network question set must contain at least six questions', () {
+    expect(hasCompleteFidelNetworkSet(_questions(count: 5)), isFalse);
+    expect(hasCompleteFidelNetworkSet(_questions()), isTrue);
+  });
+
+  test('answer normalization trims and collapses whitespace and case', () {
+    expect(normalizeFidelAnswer('  Red   Apple  '), 'red apple');
+  });
+
+  testWidgets('clients get prompt but not accepted answers before reveal',
+      (tester) async {
+    final (hostTransport, clientTransport) = InProcessGameTransport.pair();
     final session = GameSession(
       playerCount: 2,
       playerNames: const ['Host', 'Client'],
-      teamOnePlayers: const ['Host'],
-      teamTwoPlayers: const ['Client'],
-      transport: transport,
+      teamOneSeats: const [0],
+      teamTwoSeats: const [1],
+      transport: clientTransport,
     );
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('en'),
@@ -35,43 +47,44 @@ void main() {
         questions: const [],
         initialSnapshot: const {
           'game': 'fidel_duel',
-          'players': ['Host', 'Client'],
-          'teamOnePlayers': ['Host'],
-          'teamTwoPlayers': ['Client'],
           'questionIndex': 0,
+          'questionWord': 'clue 0',
+          'questionText': 'question text 0',
           'secondsLeft': 30,
           'scores': [0, 0],
+          'answerCounts': [0, 0],
           'phase': 'question',
-          'options': ['answer 0', 'answer 1', 'answer 2', 'answer 3'],
-          'answeredSeats': [],
         },
       ),
     ));
 
-    expect(find.text('answer 0'), findsOneWidget);
-    expect(find.text('question text 0'), findsNothing);
-    transport.close();
+    expect(find.text('clue 0'), findsOneWidget);
+    expect(find.text('question text 0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fidel-answer-field')), findsOneWidget);
+    expect(find.text('Mango'), findsNothing);
+    clientTransport.close();
     hostTransport.close();
   });
 
-  testWidgets('host accepts one answer per phone and scores both teams',
+  testWidgets('typed answers validate privately and score once per team',
       (tester) async {
     late NetGameTransport host;
     late List<NetGameTransport> clients;
     await tester.runAsync(() async {
       host = await NetGameTransport.startHost(
         roomCode: '7319',
+        hostName: 'Host',
         address: InternetAddress.loopbackIPv4,
-        maxClients: 3,
+        maxClients: 2,
       );
       clients = [
-        for (var index = 0; index < 3; index++)
+        for (var index = 0; index < 2; index++)
           NetGameTransport.client(
             serverAddress: '127.0.0.1',
             serverPort: host.port!,
             roomCode: '7319',
-            clientId: 'fidel-client-$index',
-            playerName: 'Client $index',
+            clientId: 'typed-client-$index',
+            playerName: 'Peer',
           ),
       ];
       for (final client in clients) {
@@ -79,12 +92,127 @@ void main() {
       }
       host.lockJoins();
     });
-    const names = ['Host', 'Client 0', 'Client 1', 'Client 2'];
-    final session = GameSession(
-      playerCount: 4,
+    expect(host.peers.map((peer) => peer.name), ['Peer', 'Peer 2']);
+
+    final clientSnapshots = [
+      <Map<String, Object?>>[],
+      <Map<String, Object?>>[]
+    ];
+    final clientFeedback = [<GameMessage>[], <GameMessage>[]];
+    final subscriptions = <StreamSubscription<GameMessage>>[];
+    for (var index = 0; index < clients.length; index++) {
+      subscriptions.add(clients[index].incoming.listen((message) {
+        if (message.type == 'state_snapshot') {
+          clientSnapshots[index]
+              .add(Map<String, Object?>.from(message.payload['state'] as Map));
+        }
+        if (message.type == 'answer_result') clientFeedback[index].add(message);
+      }));
+    }
+
+    final names = ['Host', ...host.peers.map((peer) => peer.name)];
+    final split = TeamSplit.fromAssignments(names, const [true, true, false]);
+    final hostSession = GameSession(
+      playerCount: names.length,
       playerNames: names,
-      teamOnePlayers: const ['Host', 'Client 1'],
-      teamTwoPlayers: const ['Client 0', 'Client 2'],
+      teamOnePlayers: split.teamOne,
+      teamTwoPlayers: split.teamTwo,
+      teamOneSeats: split.teamOneSeats,
+      teamTwoSeats: split.teamTwoSeats,
+      transport: host,
+    );
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: NetworkFidelDuelScreen(
+        session: hostSession,
+        questions: _questions(),
+      ),
+    ));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 80)),
+    );
+
+    expect(clientSnapshots[0], isNotEmpty);
+    expect(clientSnapshots[0].last['questionWord'], 'clue 0');
+    expect(clientSnapshots[0].last['questionText'], 'question text 0');
+    expect(clientSnapshots[0].last.containsKey('acceptedAnswers'), isFalse);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('fidel-answer-field')),
+      '  mAnGo  ',
+    );
+    await tester.tap(find.byKey(const ValueKey('fidel-add-answer')));
+    await tester.pump();
+    clients[0].send(GameMessage(
+      type: 'intent',
+      payload: const {'action': 'answer', 'text': 'incorrect'},
+    ));
+    clients[0].send(GameMessage(
+      type: 'intent',
+      payload: const {'action': 'answer', 'text': ' MANGO '},
+    ));
+    for (var count = 0; count < 10; count++) {
+      clients[0].send(GameMessage(
+        type: 'intent',
+        payload: const {'action': 'answer', 'text': 'no match'},
+      ));
+    }
+    clients[0].send(GameMessage(
+      type: 'intent',
+      payload: const {'action': 'answer', 'text': 'Red Apple'},
+    ));
+    final tooLong = List.filled(41, 'x').join();
+    clients[1].send(GameMessage(
+      type: 'intent',
+      payload: {'action': 'answer', 'text': tooLong},
+    ));
+    clients[1].send(GameMessage(
+      type: 'intent',
+      payload: const {'action': 'answer', 'text': 'mango'},
+    ));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+
+    expect(clientFeedback[0].first.payload['accepted'], isFalse);
+    expect(clientFeedback[0][1].payload['accepted'], isTrue);
+    expect(clientFeedback[0].last.payload['accepted'], isFalse);
+    expect(clientFeedback[1].first.payload['accepted'], isFalse);
+    expect(clientFeedback[1].last.payload['accepted'], isTrue);
+    expect(clientSnapshots[0].last['answerCounts'], [1, 1]);
+    expect(clientSnapshots[1].last.containsKey('acceptedAnswers'), isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('fidel-next')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
+    expect(clientSnapshots[0].last['phase'], 'reveal');
+    expect(
+        clientSnapshots[0].last['acceptedAnswers'], _questions().first.answers);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+      for (final client in clients) {
+        client.close();
+      }
+      host.close();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+  });
+
+  testWidgets('fake timer ends a question in reveal until host taps Next',
+      (tester) async {
+    final (host, client) = InProcessGameTransport.pair();
+    final session = GameSession(
+      playerCount: 2,
+      playerNames: const ['Host', 'Client'],
+      teamOneSeats: const [0],
+      teamTwoSeats: const [1],
       transport: host,
     );
     await tester.pumpWidget(MaterialApp(
@@ -92,39 +220,15 @@ void main() {
       home: NetworkFidelDuelScreen(session: session, questions: _questions()),
     ));
 
-    await tester.tap(find.byKey(const ValueKey('fidel-answer-0')));
-    clients[0].send(GameMessage(
-      type: 'intent',
-      payload: const {'action': 'answer', 'choice': 1},
-    ));
-    clients[0].send(GameMessage(
-      type: 'intent',
-      payload: const {'action': 'answer', 'choice': 2},
-    ));
-    clients[1].send(GameMessage(
-      type: 'intent',
-      payload: const {'action': 'answer', 'choice': 0},
-    ));
-    clients[2].send(GameMessage(
-      type: 'intent',
-      payload: const {'action': 'answer', 'choice': 2},
-    ));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 120)),
-    );
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.text('Accepted answers'), findsOneWidget);
+    expect(find.text('Mango'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fidel-next')));
     await tester.pump();
-
     expect(find.text('Question 2 of 6'), findsOneWidget);
-    expect(find.text('Team 1: 7'), findsOneWidget);
-    expect(find.text('Team 2: 8'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() async {
-      for (final client in clients) {
-        client.close();
-      }
-      host.close();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    });
+    host.close();
+    client.close();
   });
 }
