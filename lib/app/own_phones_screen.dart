@@ -9,6 +9,10 @@ import '../core/game_session.dart';
 import '../core/game_transport.dart';
 import '../core/score_entry.dart';
 import '../core/storage.dart';
+import '../core/team_split.dart';
+import '../games/fidel_duel/models/game_set.dart';
+import '../games/fidel_duel/network_fidel_duel_screen.dart';
+import '../games/fidel_duel/services/data_service.dart';
 import '../games/gebeta/network_gebeta_screen.dart';
 import '../games/spy/network_spy_screen.dart';
 import 'localization.dart';
@@ -173,10 +177,11 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
         publicState?['phase'] == 'private' &&
         privateState != null;
     final gebetaReady = game == 'gebeta';
+    final fidelReady = game == 'fidel_duel';
     if (_enteredClientGame ||
         !mounted ||
         transport == null ||
-        (!spyReady && !gebetaReady)) {
+        (!spyReady && !gebetaReady && !fidelReady)) {
       return;
     }
     _enteredClientGame = true;
@@ -185,20 +190,30 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
     final session = GameSession(
       playerCount: names.length,
       playerNames: names,
+      teamOnePlayers: List<String>.from(
+          publicState?['teamOnePlayers'] as List? ?? const []),
+      teamTwoPlayers: List<String>.from(
+          publicState?['teamTwoPlayers'] as List? ?? const []),
       transport: transport,
       gameId: game as String,
     );
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => game == 'spy'
-          ? NetworkSpyScreen(
-              session: session,
-              initialPublicState: publicState,
-              initialPrivateState: privateState,
-            )
-          : NetworkGebetaScreen(
-              session: session,
-              initialSnapshot: publicState,
-            ),
+      builder: (_) => switch (game) {
+        'spy' => NetworkSpyScreen(
+            session: session,
+            initialPublicState: publicState,
+            initialPrivateState: privateState,
+          ),
+        'fidel_duel' => NetworkFidelDuelScreen(
+            session: session,
+            questions: const [],
+            initialSnapshot: publicState,
+          ),
+        _ => NetworkGebetaScreen(
+            session: session,
+            initialSnapshot: publicState,
+          ),
+      },
     ));
   }
 
@@ -254,6 +269,57 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
     );
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => NetworkGebetaScreen(session: session),
+    ));
+  }
+
+  Future<void> _startNetworkFidelDuel() async {
+    final transport = _transport;
+    if (transport == null || !transport.isHost) return;
+    final peers = [...transport.peers]
+      ..sort((a, b) => a.seat.compareTo(b.seat));
+    if (peers.isEmpty || peers.any((peer) => !peer.connected)) return;
+    final strings = AppStrings.of(context);
+    final hostName = _nameController.text.trim().isEmpty
+        ? strings.text('network.defaultName')
+        : _nameController.text.trim();
+    final players = [hostName, ...peers.map((peer) => peer.name)];
+    final data = DataService();
+    await data.loadGameSets();
+    if (!mounted || data.gameSets.isEmpty) return;
+    final setup = await showDialog<({GameSet set, TeamSplit teams})>(
+      context: context,
+      builder: (context) => _NetworkFidelSetupDialog(
+        players: players,
+        sets: data.gameSets,
+      ),
+    );
+    if (!mounted || setup == null) return;
+    final currentPeers = [...transport.peers]
+      ..sort((a, b) => a.seat.compareTo(b.seat));
+    if (currentPeers.length != peers.length ||
+        currentPeers.any((peer) => !peer.connected) ||
+        currentPeers.map((peer) => peer.name).join('\u0000') !=
+            peers.map((peer) => peer.name).join('\u0000')) {
+      setState(() => _error = strings.text('network.lobbyChanged'));
+      return;
+    }
+    transport.lockJoins();
+    final scores = <String, int>{};
+    final session = GameSession(
+      playerCount: players.length,
+      playerNames: players,
+      teamOnePlayers: setup.teams.teamOne,
+      teamTwoPlayers: setup.teams.teamTwo,
+      gameId: 'fidel_duel',
+      transport: transport,
+      onScore: (player, points) => scores[player] = points,
+      onComplete: () => _finishNetworkGame('fidel_duel', scores),
+    );
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => NetworkFidelDuelScreen(
+        session: session,
+        questions: setup.set.questions,
+      ),
     ));
   }
 
@@ -407,6 +473,23 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
                 initialData: transport.peers,
                 builder: (context, snapshot) {
                   final peers = snapshot.data ?? transport.peers;
+                  final canStart =
+                      peers.isNotEmpty && peers.every((peer) => peer.connected);
+                  return SizedBox(
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: canStart ? _startNetworkFidelDuel : null,
+                      child: Text(strings.text('network.startFidel')),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              StreamBuilder<List<NetPeer>>(
+                stream: transport.lobbyChanges,
+                initialData: transport.peers,
+                builder: (context, snapshot) {
+                  final peers = snapshot.data ?? transport.peers;
                   final readyCount =
                       peers.where((peer) => peer.connected).length;
                   final allConnected = peers.every((peer) => peer.connected);
@@ -452,6 +535,94 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
         NetConnectionStatus.reconnecting => 'network.reconnecting',
         NetConnectionStatus.closed => 'network.closed',
       };
+}
+
+class _NetworkFidelSetupDialog extends StatefulWidget {
+  const _NetworkFidelSetupDialog({required this.players, required this.sets});
+
+  final List<String> players;
+  final List<GameSet> sets;
+
+  @override
+  State<_NetworkFidelSetupDialog> createState() =>
+      _NetworkFidelSetupDialogState();
+}
+
+class _NetworkFidelSetupDialogState extends State<_NetworkFidelSetupDialog> {
+  late GameSet _selectedSet = widget.sets.first;
+  late final List<bool> _teamOne =
+      List.generate(widget.players.length, (index) => index.isEven);
+
+  bool get _validTeams => _teamOne.contains(true) && _teamOne.contains(false);
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
+    return AlertDialog(
+      title: Text(strings.text('network.setupFidel')),
+      content: SizedBox(
+        width: 420,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            DropdownButton<GameSet>(
+              value: _selectedSet,
+              isExpanded: true,
+              items: [
+                for (final set in widget.sets)
+                  DropdownMenuItem(
+                    value: set,
+                    enabled: set.questions.length >= 6,
+                    child: Text(strings.text('network.questionSet', {
+                      'set': set.id,
+                    })),
+                  ),
+              ],
+              onChanged: (set) {
+                if (set != null) setState(() => _selectedSet = set);
+              },
+            ),
+            for (var index = 0; index < widget.players.length; index++)
+              DropdownButton<bool>(
+                value: _teamOne[index],
+                isExpanded: true,
+                items: [
+                  DropdownMenuItem(
+                    value: true,
+                    child: Text('${widget.players[index]} · '
+                        '${strings.text('team.one')}'),
+                  ),
+                  DropdownMenuItem(
+                    value: false,
+                    child: Text('${widget.players[index]} · '
+                        '${strings.text('team.two')}'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _teamOne[index] = value);
+                },
+              ),
+            if (!_validTeams) Text(strings.text('players.teamsNeedPlayers')),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(strings.text('common.cancel')),
+        ),
+        FilledButton(
+          onPressed: _validTeams && _selectedSet.questions.length >= 6
+              ? () => Navigator.pop(context, (
+                    set: _selectedSet,
+                    teams: TeamSplit.fromAssignments(widget.players, _teamOne),
+                  ))
+              : null,
+          child: Text(strings.text('common.start')),
+        ),
+      ],
+    );
+  }
 }
 
 class _PeerList extends StatelessWidget {
