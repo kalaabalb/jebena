@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../../app/app_theme.dart';
 import '../../app/localization.dart';
-import '../../app/motion_settings.dart';
 import '../../core/game_session.dart';
 import '../../core/game_transport.dart';
 import 'gebeta_engine.dart';
@@ -25,10 +24,9 @@ class NetworkGebetaScreen extends StatefulWidget {
 }
 
 class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
-  late GebetaState _state = _readState(widget.initialSnapshot) ??
-      (widget.session.isHost ? GebetaState.initial() : GebetaState.initial());
+  late GebetaState _state =
+      _readState(widget.initialSnapshot) ?? GebetaState.initial();
   late final StreamSubscription<GameMessage> _messages;
-  bool _busy = false;
   bool _reported = false;
 
   bool get _isHost => widget.session.isHost;
@@ -76,8 +74,7 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
   }
 
   void _tapPit(int pit) {
-    if (_busy ||
-        _state.isComplete ||
+    if (_state.isComplete ||
         _state.currentPlayer != _localSeat ||
         !_ownsPit(_localSeat, pit) ||
         _state.pits[pit] == 0) {
@@ -94,7 +91,7 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
   }
 
   void _applyMove(int pit) {
-    if (!_isHost || _busy || _state.isComplete) return;
+    if (!_isHost || _state.isComplete) return;
     if (!_ownsPit(_state.currentPlayer, pit) || _state.pits[pit] == 0) return;
     late final GebetaMoveResult result;
     try {
@@ -102,14 +99,9 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
     } on ArgumentError {
       return;
     }
-    setState(() {
-      _busy = true;
-      _state = result.state;
-    });
+    setState(() => _state = result.state);
     _publishState();
     if (result.captured) HapticFeedback.mediumImpact();
-    setState(() => _busy = false);
-    if (_state.isComplete) _reportResults();
   }
 
   void _publishState() {
@@ -155,6 +147,11 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
     widget.session.completeRound();
   }
 
+  void _finish() {
+    _reportResults();
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
   static bool _ownsPit(int player, int pit) =>
       player == 0 ? pit >= 0 && pit < 6 : pit >= 6 && pit < 12;
 
@@ -167,11 +164,9 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final reducedMotion = MotionSettings.reducedMotion.value;
-    final duration = reducedMotion || !_busy
-        ? Duration.zero
-        : const Duration(milliseconds: 260);
     final current = _state.currentPlayer;
+    final topPlayer = _localSeat == 0 ? 1 : 0;
+    final bottomPlayer = _localSeat;
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('game.gebeta'))),
       body: SafeArea(
@@ -202,16 +197,12 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
               ),
               const Spacer(),
               _buildRow(
-                pits: [11, 10, 9, 8, 7, 6],
-                player: 1,
-                duration: duration,
+                player: topPlayer,
                 strings: strings,
               ),
               const SizedBox(height: 14),
               _buildRow(
-                pits: [0, 1, 2, 3, 4, 5],
-                player: 0,
-                duration: duration,
+                player: bottomPlayer,
                 strings: strings,
               ),
               const Spacer(),
@@ -231,14 +222,24 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
               else
                 Text(strings.text('gebeta.networkHint'),
                     textAlign: TextAlign.center),
-              if (!_isHost && _state.isComplete) ...[
+              if (_isHost && _state.isComplete) ...[
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 52,
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: () => Navigator.of(context)
-                        .popUntil((route) => route.isFirst),
+                    onPressed: _finish,
+                    child: Text(strings.text('gebeta.finish')),
+                  ),
+                ),
+              ],
+              if (!_isHost && _state.isComplete) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 52,
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
                     child: Text(strings.text('common.back')),
                   ),
                 ),
@@ -251,14 +252,14 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
   }
 
   Widget _buildRow({
-    required List<int> pits,
     required int player,
-    required Duration duration,
     required AppStrings strings,
   }) {
+    final pits = player == 0 ? [5, 4, 3, 2, 1, 0] : [11, 10, 9, 8, 7, 6];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
+        key: ValueKey('gebeta-row-$player'),
         children: [
           for (final pit in pits)
             Padding(
@@ -273,15 +274,13 @@ class _NetworkGebetaScreenState extends State<NetworkGebetaScreen> {
                 child: InkWell(
                   key: ValueKey('gebeta-pit-$pit'),
                   onTap: !_state.isComplete &&
-                          !_busy &&
                           _localSeat == player &&
                           _state.currentPlayer == player &&
                           _state.pits[pit] > 0
                       ? () => _tapPit(pit)
                       : null,
                   borderRadius: BorderRadius.circular(30),
-                  child: AnimatedContainer(
-                    duration: duration,
+                  child: Container(
                     width: 48,
                     height: 64,
                     decoration: BoxDecoration(

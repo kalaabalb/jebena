@@ -9,6 +9,41 @@ import 'package:jebena/core/net/net_game_transport.dart';
 import 'package:jebena/games/gebeta/network_gebeta_screen.dart';
 
 void main() {
+  testWidgets('joiner sees own row at the bottom, oriented from their side',
+      (tester) async {
+    final (_, client) = InProcessGameTransport.pair();
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: NetworkGebetaScreen(
+        session: GameSession(
+          playerCount: 2,
+          playerNames: const ['Host', 'Client'],
+          transport: client,
+        ),
+        initialSnapshot: {
+          'game': 'gebeta',
+          'pits': List<int>.filled(12, 4),
+          'captured': const [0, 0],
+          'currentPlayer': 1,
+        },
+      ),
+    ));
+
+    expect(
+        tester.getTopLeft(find.byKey(const ValueKey('gebeta-row-0'))).dy,
+        lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('gebeta-row-1'))).dy));
+    expect(
+        tester.getTopLeft(find.byKey(const ValueKey('gebeta-pit-5'))).dx,
+        lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('gebeta-pit-0'))).dx));
+    expect(
+        tester.getTopLeft(find.byKey(const ValueKey('gebeta-pit-11'))).dx,
+        lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('gebeta-pit-6'))).dx));
+    client.close();
+  });
+
   testWidgets('a phone can tap only pits owned by its seat', (tester) async {
     final (host, client) = InProcessGameTransport.pair();
     final session = GameSession(

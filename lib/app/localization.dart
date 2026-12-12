@@ -136,6 +136,7 @@ const _english = <String, String>{
   'gebeta.finished': 'Game complete',
   'gebeta.winner': '{player} wins',
   'gebeta.draw': 'Draw',
+  'gebeta.finish': 'Finish game',
   'gebeta.summary':
       'Sow seeds around the board and capture from opposite pits.',
   'gebeta.player': 'Player {index}',
@@ -334,6 +335,7 @@ const _amharic = <String, String>{
   'gebeta.finished': 'ጨዋታው ተጠናቋል',
   'gebeta.winner': '{player} አሸነፈ',
   'gebeta.draw': 'አቻ',
+  'gebeta.finish': 'ጨዋታውን ጨርስ',
   'gebeta.summary': 'ዘሮችን በሰሌዳው ያሰራጩና ከተቃራኒ ጉድጓድ ይያዙ።',
   'gebeta.player': 'ተጫዋች {index}',
   'game.gebeta': 'ገበጣ',
