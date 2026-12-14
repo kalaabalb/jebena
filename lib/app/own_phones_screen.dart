@@ -15,6 +15,8 @@ import '../games/fidel_duel/network_fidel_duel_screen.dart';
 import '../games/fidel_duel/services/data_service.dart';
 import '../games/gebeta/network_gebeta_screen.dart';
 import '../games/spy/network_spy_screen.dart';
+import '../games/truth_or_dare/content_pack.dart';
+import '../games/truth_or_dare/network_truth_or_dare_screen.dart';
 import 'localization.dart';
 
 class OwnPhonesScreen extends StatefulWidget {
@@ -182,10 +184,11 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
         privateState != null;
     final gebetaReady = game == 'gebeta';
     final fidelReady = game == 'fidel_duel';
+    final truthDareReady = game == 'truth_or_dare';
     if (_enteredClientGame ||
         !mounted ||
         transport == null ||
-        (!spyReady && !gebetaReady && !fidelReady)) {
+        (!spyReady && !gebetaReady && !fidelReady && !truthDareReady)) {
       return;
     }
     _enteredClientGame = true;
@@ -215,6 +218,11 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
         'fidel_duel' => NetworkFidelDuelScreen(
             session: session,
             questions: const [],
+            initialSnapshot: publicState,
+          ),
+        'truth_or_dare' => NetworkTruthOrDareScreen(
+            session: session,
+            prompts: const {},
             initialSnapshot: publicState,
           ),
         _ => NetworkGebetaScreen(
@@ -325,6 +333,45 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
       builder: (_) => NetworkFidelDuelScreen(
         session: session,
         questions: setup.set.questions,
+      ),
+    ));
+  }
+
+  Future<void> _startNetworkTruthOrDare() async {
+    final transport = _transport;
+    if (transport == null || !transport.isHost) return;
+    final peers = [...transport.peers]
+      ..sort((a, b) => a.seat.compareTo(b.seat));
+    if (peers.isEmpty || peers.any((peer) => !peer.connected)) return;
+    final strings = AppStrings.of(context);
+    final players = [transport.hostName, ...peers.map((peer) => peer.name)];
+    final pack = await TruthOrDareContentPack.load(
+      AppLanguage.locale.value.languageCode,
+    );
+    if (!mounted) return;
+    final currentPeers = [...transport.peers]
+      ..sort((a, b) => a.seat.compareTo(b.seat));
+    if (currentPeers.length != peers.length ||
+        currentPeers.any((peer) => !peer.connected) ||
+        currentPeers.map((peer) => peer.clientId).join('\u0000') !=
+            peers.map((peer) => peer.clientId).join('\u0000')) {
+      setState(() => _error = strings.text('network.lobbyChanged'));
+      return;
+    }
+    transport.lockJoins();
+    final scores = <String, int>{};
+    final session = GameSession(
+      playerCount: players.length,
+      playerNames: players,
+      gameId: 'truth_or_dare',
+      transport: transport,
+      onScore: (player, points) => scores[player] = points,
+      onComplete: () => _finishNetworkGame('truth_or_dare', scores),
+    );
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => NetworkTruthOrDareScreen(
+        session: session,
+        prompts: pack.family,
       ),
     ));
   }
@@ -467,6 +514,23 @@ class _OwnPhonesScreenState extends State<OwnPhonesScreen> {
                     child: OutlinedButton(
                       onPressed: canStart ? _startNetworkGebeta : null,
                       child: Text(strings.text('network.startGebeta')),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              StreamBuilder<List<NetPeer>>(
+                stream: transport.lobbyChanges,
+                initialData: transport.peers,
+                builder: (context, snapshot) {
+                  final peers = snapshot.data ?? transport.peers;
+                  final canStart =
+                      peers.isNotEmpty && peers.every((peer) => peer.connected);
+                  return SizedBox(
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: canStart ? _startNetworkTruthOrDare : null,
+                      child: Text(strings.text('network.startTruthDare')),
                     ),
                   );
                 },
