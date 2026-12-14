@@ -30,6 +30,33 @@ void main() {
     expect(normalizeFidelAnswer('  Red   Apple  '), 'red apple');
   });
 
+  test('no accepted answer earns no time bonus', () {
+    expect(
+      calculateNetworkFidelScore(answeredCount: 0, secondsLeft: 25),
+      0,
+    );
+  });
+
+  test('both teams must find every accepted answer to end early', () {
+    const all = {'mango', 'pear'};
+    expect(
+      networkFidelQuestionComplete(
+        acceptedAnswers: const ['Mango', 'Pear'],
+        teamOneAnswers: all,
+        teamTwoAnswers: all,
+      ),
+      isTrue,
+    );
+    expect(
+      networkFidelQuestionComplete(
+        acceptedAnswers: const ['Mango', 'Pear'],
+        teamOneAnswers: all,
+        teamTwoAnswers: const {'mango'},
+      ),
+      isFalse,
+    );
+  });
+
   testWidgets('clients get prompt but not accepted answers before reveal',
       (tester) async {
     final (hostTransport, clientTransport) = InProcessGameTransport.pair();
@@ -227,6 +254,53 @@ void main() {
     await tester.pump();
     expect(find.text('Question 2 of 6'), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    host.close();
+    client.close();
+  });
+
+  testWidgets('question ends early once both teams find every answer',
+      (tester) async {
+    final (host, client) = InProcessGameTransport.pair();
+    final session = GameSession(
+      playerCount: 2,
+      playerNames: const ['Host', 'Client'],
+      teamOneSeats: const [0],
+      teamTwoSeats: const [1],
+      transport: host,
+    );
+    final questions = _questions()
+        .map((question) => QuestionData(
+              word: question.word,
+              question: question.question,
+              answers: const ['Mango'],
+            ))
+        .toList();
+    final clientMessages = <GameMessage>[];
+    final subscription = client.incoming.listen(clientMessages.add);
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: NetworkFidelDuelScreen(session: session, questions: questions),
+    ));
+    await tester.enterText(
+        find.byKey(const ValueKey('fidel-answer-field')), 'mango');
+    await tester.tap(find.byKey(const ValueKey('fidel-add-answer')));
+    client.send(GameMessage(
+      type: 'intent',
+      seat: 1,
+      payload: const {'action': 'answer', 'text': 'MANGO'},
+    ));
+    await tester.pump();
+
+    expect(find.text('Accepted answers'), findsOneWidget);
+    final latest = clientMessages
+        .where((message) => message.type == 'state_snapshot')
+        .last;
+    final state = Map<String, Object?>.from(latest.payload['state'] as Map);
+    expect(state['phase'], 'reveal');
+    expect(state['scores'], [7, 7]);
+
+    await subscription.cancel();
     await tester.pumpWidget(const SizedBox.shrink());
     host.close();
     client.close();

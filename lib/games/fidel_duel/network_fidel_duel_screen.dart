@@ -11,6 +11,28 @@ import 'scoring.dart';
 bool hasCompleteFidelNetworkSet(List<QuestionData> questions) =>
     questions.length >= 6;
 
+int calculateNetworkFidelScore({
+  required int answeredCount,
+  required int secondsLeft,
+}) =>
+    answeredCount == 0
+        ? 0
+        : calculateQuizScore(
+            answeredCount: answeredCount,
+            timerSeconds: secondsLeft,
+          );
+
+bool networkFidelQuestionComplete({
+  required Iterable<String> acceptedAnswers,
+  required Set<String> teamOneAnswers,
+  required Set<String> teamTwoAnswers,
+}) {
+  final allAnswers = acceptedAnswers.map(normalizeFidelAnswer).toSet();
+  return allAnswers.isNotEmpty &&
+      allAnswers.every(teamOneAnswers.contains) &&
+      allAnswers.every(teamTwoAnswers.contains);
+}
+
 /// Host-authoritative own-phones version of Fidel Word Duel.
 /// The accepted answer list stays on the host until answers are revealed.
 class NetworkFidelDuelScreen extends StatefulWidget {
@@ -212,6 +234,10 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
     } else {
       _sendAnswerResult(seat, correct, _questionIndex);
     }
+    if (_allTeamsFoundEveryAnswer()) {
+      _finishQuestion();
+      return;
+    }
     _publish();
     if (mounted) setState(() {});
   }
@@ -229,13 +255,19 @@ class _NetworkFidelDuelScreenState extends State<NetworkFidelDuelScreen> {
   int _teamForSeat(int seat) =>
       widget.session.teamTwoSeats.contains(seat) ? 1 : 0;
 
+  bool _allTeamsFoundEveryAnswer() => networkFidelQuestionComplete(
+        acceptedAnswers: _currentQuestion.answers,
+        teamOneAnswers: _acceptedByTeam[0],
+        teamTwoAnswers: _acceptedByTeam[1],
+      );
+
   void _finishQuestion() {
     if (!_isHost || _phase != 'question') return;
     _timer?.cancel();
     for (var team = 0; team < 2; team++) {
-      _scores[team] += calculateQuizScore(
+      _scores[team] += calculateNetworkFidelScore(
         answeredCount: _acceptedByTeam[team].length,
-        timerSeconds: _secondsLeft,
+        secondsLeft: _secondsLeft,
       );
     }
     _phase = 'reveal';
