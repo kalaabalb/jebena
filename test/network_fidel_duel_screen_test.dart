@@ -35,6 +35,7 @@ void main() {
       calculateNetworkFidelScore(answeredCount: 0, secondsLeft: 25),
       0,
     );
+    expect(calculateNetworkFidelScore(answeredCount: 1, secondsLeft: 0), 1);
   });
 
   test('both teams must find every accepted answer to end early', () {
@@ -250,6 +251,8 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
     expect(find.text('Accepted answers'), findsOneWidget);
     expect(find.text('Mango'), findsOneWidget);
+    expect(find.text('Team 1: 0'), findsOneWidget);
+    expect(find.text('Team 2: 0'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('fidel-next')));
     await tester.pump();
     expect(find.text('Question 2 of 6'), findsOneWidget);
@@ -300,7 +303,32 @@ void main() {
     expect(state['phase'], 'reveal');
     expect(state['scores'], [7, 7]);
 
-    await subscription.cancel();
+    unawaited(subscription.cancel());
+    await tester.pumpWidget(const SizedBox.shrink());
+    host.close();
+    client.close();
+  });
+
+  testWidgets('Next at 25 seconds gives unanswered teams no bonus',
+      (tester) async {
+    final (host, client) = InProcessGameTransport.pair();
+    final session = GameSession(
+      playerCount: 2,
+      playerNames: const ['Host', 'Client'],
+      teamOneSeats: const [0],
+      teamTwoSeats: const [1],
+      transport: host,
+    );
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: NetworkFidelDuelScreen(session: session, questions: _questions()),
+    ));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Time left: 25s'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fidel-next')));
+    await tester.pump();
+    expect(find.text('Team 1: 0'), findsOneWidget);
+    expect(find.text('Team 2: 0'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     host.close();
     client.close();
